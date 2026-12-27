@@ -68,7 +68,7 @@ If you find a packet of **G-02** in a raid, add it to a soil plot when planting.
 
 When the crop is ripe, click 获得物品 (Get items) to harvest it. To save seeds, click 留种 under the plot number and check the yield at the top of the panel before you confirm.
 
-Picked everything already? Select 种料繁育 (Propagation) at level 3 to turn one ordinary portion from your stash into planting stock. Set the potatoes aside before you bake them.
+Picked everything already? Select 种料繁育 (Propagation) at level 3 to turn one ordinary portion from your stash into planting stock. Set the potatoes aside before you bake them. At Nutrition Unit level 1, you can also extract five seed packets from a tray of ordinary cherry tomatoes or a portion of ordinary mini cucumbers.
 
 ![Planting and propagation · The preview for 01A shows one portion of choice tomatoes and five seed packets](assets/04c-save-seeds.jpg)
 
@@ -82,7 +82,7 @@ Picked everything already? Select 种料繁育 (Propagation) at level 3 to turn 
 
 A few sprigs of fresh dill, some herring and a military cracker come surprisingly close to a restaurant starter. Your hands will smell like fish for the rest of the raid.
 
-The Nutrition Unit has six new dishes made with your harvest and familiar provisions.
+The Nutrition Unit has seven dishes made with your harvest and familiar provisions. All seven take ordinary or choice vegetables. The kitchen uses ordinary produce first. Mixing grades keeps the same cooking time and yield.
 
 - Greenhouse garden salad
 - Herring and dill crackers
@@ -90,10 +90,13 @@ The Nutrition Unit has six new dishes made with your harvest and familiar provis
 - Beet and pea salad
 - Skillet cabbage with beef sausage
 - Beef and vegetable stew
+- Norvinsk borscht
 
-![Nutrition Unit · Five of the six recipes in the Nutrition Unit](assets/05a-nutrition-unit.jpg)
+At Nutrition Unit level 3, one beet, one cabbage, a bunch of dill and a small can of beef stew make **three bowls of borscht** in 40 minutes before crafting bonuses. Pack one for your next raid. When you eat in first person, you can see the food you brought with you.
 
-*Five of the six recipes in the Nutrition Unit. The stew at the top makes three servings.*
+![Nutrition Unit · Five of the recipes in the Nutrition Unit](assets/05a-nutrition-unit.jpg)
+
+*Five of the recipes in the Nutrition Unit. The stew at the top makes three servings.*
 
 ![Nutrition Unit · One serving of beef and vegetable stew restores 78 energy and 35 hydration](assets/05b-beef-stew.jpg)
 
@@ -124,7 +127,7 @@ Windows, single-player SPT 5.0.0, EFT 1.3.5.1-48982. Both components are include
 1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder and your settings outside SPT.
 2. Extract the release ZIP into an empty folder. If updating, move the previous greenhouse client, server and guide folders out of SPT first. Save your custom settings.
 3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Keep both halves on the same version. Stop and check if prompted to overwrite files.
-4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.3 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 37`.
+4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.4 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 38`.
 
 **This mod stores items and progress in your profile.** Before removal, stop the server, back up current progress and follow `NorvinskGreenhouse\README-en.md` to run the read-only `Tools\Check-Saves.ps1`. If references remain, keep the mod installed or restore a complete pre-install backup with its matching mods. Restoring a backup rolls back all later progress.
 

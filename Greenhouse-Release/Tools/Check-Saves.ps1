@@ -31,7 +31,7 @@ function New-GreenhouseIndex {
     }
     $index[$crop + '091'] = 'Item'
     $index[$crop + '094'] = 'Trade'
-    foreach ($n in 101,102,103,104,105,106,501,502) { $index[$food + $n] = 'Item' }
+    foreach ($n in 101,102,103,104,105,106,107,501,502) { $index[$food + $n] = 'Item' }
 
     # Beds.cs uses three legacy tomato IDs on the first plot. Only soil has gold variants.
     foreach ($slot in 0..3) {
@@ -47,10 +47,10 @@ function New-GreenhouseIndex {
         }
     }
     foreach ($tail in '4071','5081','5082') { $index['67670000000000000008' + $tail] = 'Recipe' }
-    foreach ($n in (201..206) + @(302,303,304,306) + (401..412) + (601..603)) {
+    foreach ($n in (201..207) + @(302,303,304,306) + (401..412) + (601..603)) {
         $index[$food + $n] = 'Recipe'
     }
-    if ($index.Count -ne 156 -or @($index.Keys | Where-Object { $_.Length -ne 24 }).Count) {
+    if ($index.Count -ne 158 -or @($index.Keys | Where-Object { $_.Length -ne 24 }).Count) {
         throw 'Index'
     }
     return $index

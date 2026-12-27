@@ -69,6 +69,7 @@ internal sealed partial class Room {
         internal Il2CppSystem.Action<AreaData> AreaAction;
         internal Il2CppSystem.Action Close;
         internal DefaultUIButton Fields,Bench,Level;
+        internal PlotDropdown Plots;
         internal BuildView Site;
         internal TextMeshProUGUI Note;
         internal CanvasGroup Canvas;
@@ -112,15 +113,6 @@ internal sealed partial class Room {
         }
         if(goldPreview!=null && !list.Any(x=>x.Recipe==goldPreview))goldPreview=null;
         return list;
-    }
-    private void NextEmpty(){
-        if(BoardBusy||state==null)return;
-        if(benchPage||buildPage){SwitchDesk(false);return;}
-        for(int i=1;i<=4;++i){
-            int j=(Math.Max(focused,0)+i)%4;
-            if(!FreeSoil(j))continue;
-            goldPreview=null;revealRecipe=null;tipUntil=0;focused=highlighted=j;ShowBedView();nextUiUpdate=0;return;
-        }
     }
     private void RefreshNative(){
         float now=Time.unscaledTime;
@@ -183,15 +175,19 @@ internal sealed partial class Room {
         frame._currentLevelButton.gameObject.SetActive(false);
         frame._actionButton.gameObject.SetActive(false);
         frame._areaDetailsPanel.gameObject.SetActive(false);
-        frame._areaPanel.Show(PlantDisplayData()??area,null);
+        // This header and the prerequisite cards are short-lived previews.
+        // A live AreaPanel.Show subscribes the icon to the real facility's
+        // selection event. Even one retired icon can break the next selection.
+        ShowStaticBadge(frame._areaPanel,PlantSprite(),tier);
         DressPlantPanel(frame._areaPanel);
         var toolbar=frame._areaPanel.transform;
-        n.Fields=NewButton(n,toolbar,296,2,145,40,"种植",NextEmpty);
+        n.Fields=NewButton(n,toolbar,296,2,145,40,"种植",()=>SwitchDesk(false));
         n.Bench=NewButton(n,toolbar,448,2,135,40,"种料繁育",()=>SwitchDesk(true));
         NewButton(n,toolbar,590,2,118,40,"营养部",ToKitchen);
         n.Level=NewButton(n,toolbar,715,2,128,40,"升级",OpenConstruction);
         n.Note=Label(n,toolbar,395,43,520,32,16);
         if(n.Site!=null){ShowConstruction(n);return;}
+        if(!benchPage&&SetupPlots(n,toolbar))EnableButton(n.Fields,false,false);
         var template=frame._areaSubstrateSettings.Panels[EPanelType.Production].Cast<ProductionPanel>();
         var panel=n.Panel=Obj.Instantiate(template,frame._currentStageContainer,false);
         panel.name="Greenhouse · ProductionPanel";
@@ -203,6 +199,27 @@ internal sealed partial class Room {
         home.RecalculatePlayerItems();
         n.Opening=panel.Show(data,area.CurrentStage,ELevelType.Current,area,home._inventoryController,screen._session);
         Info($"Native area opened, page={(benchPage?"bench":"plots")}, recipes={src.Length}, active={panel.gameObject.activeInHierarchy}, header={toolbar.Cast<RectTransform>().rect}");
+    }
+    private static void ShowStaticBadge(AreaPanel panel,Sprite sprite,int level){
+        panel.enabled=false;
+        panel.gameObject.SetActive(true);
+        var icon=Obj.Instantiate(panel._areaIcon,panel._iconImageContainer,false);
+        panel.AreaIconCreated=icon;
+        icon.gameObject.SetActive(true);
+        if(icon._iconCanvasGroup!=null)icon._iconCanvasGroup.alpha=1;
+        if(icon.BackgroundImage!=null&&icon.DefaultSprite!=null)icon.BackgroundImage.sprite=icon.DefaultSprite;
+        icon._areaIconImage.sprite=sprite;
+        icon._areaIconImage.preserveAspect=true;
+        icon._areaIconImage.gameObject.SetActive(sprite!=null);
+        if(icon._currentAreaLevel!=null){
+            icon._currentAreaLevel.text=level.ToString("D2");
+            icon._currentAreaLevel.gameObject.SetActive(true);
+        }
+        if(icon._nextAreaLevel!=null)icon._nextAreaLevel.gameObject.SetActive(false);
+        if(icon._hoverBorder!=null)icon._hoverBorder.gameObject.SetActive(false);
+        if(icon._selectedBorder!=null)icon._selectedBorder.gameObject.SetActive(false);
+        if(panel._statusObject!=null)panel._statusObject.SetActive(false);
+        panel.AreaName.gameObject.SetActive(true);
     }
     private static void Place(RectTransform r,float x,float y,float w,float h){
         var layout=r.GetComponent<LayoutElement>()??r.gameObject.AddComponent<LayoutElement>();
@@ -350,11 +367,11 @@ internal sealed partial class Room {
             bedside!=null?"当前床位  "+BedNames[highlighted]+"    ·    Esc 返回":
             tier<3?"温室 03 级开放水培和实验台":!state.hydro?"水培需要集水器或可用滤水器":"";
         if(n.Note.text!=note)n.Note.text=note;
-        SetCaption(n.Fields,benchPage?"种植":vacant>=0?"土培  "+BedNames[vacant]+"  ›":"种植");
+        if(benchPage)EnableButton(n.Fields,true,!busy);
+        else DrawPlots(n,busy);
         SetCaption(n.Level,tier==3?"设施详情":state.build.finish>0?"施工中  ›":"升级  ›");
         EnableButton(n.Level,true,bedside==null&&!busy);
         EnableButton(n.Bench,true,tier==3&&!busy&&!benchPage);
-        EnableButton(n.Fields,true,!busy&&(benchPage||state.beds.Count(v=>FreeSoil(v.slot))>1));
         DressPlantPanel(n.Frame._areaPanel);
         bool occupied=state.bench?.Any(x=>x.started>0)==true;
         foreach(var line in n.Lines.Values){
@@ -398,6 +415,7 @@ internal sealed partial class Room {
     private void CloseNative(){
         var n=menu;menu=null;
         if(n==null)return;
+        ClosePlots(n);
         if(n.Canvas!=null)n.Canvas.interactable=false;
         if(n.Frame!=null){
             var block=n.Frame.GetComponent<CanvasGroup>()??n.Frame.gameObject.AddComponent<CanvasGroup>();
@@ -412,7 +430,7 @@ internal sealed partial class Room {
             retired.RemoveAt(i);
             if(n.Frame==null)continue;
             try{
-                if(n.Site!=null)foreach(var row in n.Site.Items)if(row!=null)row.Close();
+                if(n.Site!=null)CloseConstruction(n.Site);
                 if(n.Panel!=null&&n.Opening!=null)n.Panel.Close();
                 n.Frame.Close();
             }catch(Exception e){Info("Native menu close: "+e.GetBaseException().Message);}

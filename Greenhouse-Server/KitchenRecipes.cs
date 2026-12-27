@@ -14,6 +14,8 @@ internal sealed record KitchenPlan(string Number, string Product, int Level, int
     params string[] Ingredients)
 {
     internal bool Bench { get; init; }
+    internal bool Retired => Number is "302" or "303";
+    internal bool AcceptsBothGrades => Number is "201" or "202" or "203" or "204" or "205" or "206" or "207" or "304" or "306";
     internal HideoutAreas Area => Bench ? HideoutAreas.Gym : HideoutAreas.Kitchen;
     internal MongoId Id { get; } = new("676900000000000000000" + Number);
 }
@@ -30,18 +32,27 @@ internal static class KitchenRecipes
     private const string CannedBeef = "57347d7224597744596b4e72";
 
     private static string Crop(int index, bool selected = false) => Produce.Food(index, selected);
+    // Match only a dish's ingredient slots. Never change the template of the
+    // actual stash item handed to SPT, or treat a raw potato as a baked one.
+    private static readonly Dictionary<MongoId, MongoId> OrdinaryByChoice = Enumerable.Range(0, Produce.Count)
+        .ToDictionary(i => (MongoId)Crop(i, true), i => (MongoId)Crop(i));
+    internal static MongoId Ingredient(KitchenPlan plan, MongoId template) =>
+        plan.AcceptsBothGrades && OrdinaryByChoice.TryGetValue(template, out var ordinary) ? ordinary : template;
+
     internal static readonly KitchenPlan[] Plans =
     [
         new("201", KitchenCatalog.Salad, 1, 11, 2, Crop(0), Crop(7), Crop(8), Rye),
         new("202", KitchenCatalog.Crackers, 1, 8, 2, Crop(6), Biscuit, Herring),
-        new("302", KitchenCatalog.Crackers, 1, 6, 2, Crop(6, true), Biscuit, Herring),
         new("203", KitchenCatalog.Noodles, 1, 13, 2, Crop(0), InstantNoodles, Jerky),
-        new("303", KitchenCatalog.Noodles, 1, 10, 2, Crop(0, true), InstantNoodles, Jerky),
         new("204", KitchenCatalog.Beets, 2, 16, 2, Crop(1), Crop(3), Peas),
         new("205", KitchenCatalog.Cabbage, 2, 24, 3, Crop(2), Crop(5), Sausage),
         new("206", KitchenCatalog.Stew, 3, 32, 3, Crop(3), Crop(4), Crop(5), CannedBeef),
+        new("207", KitchenCatalog.Borscht, 3, 40, 3, Crop(1), Crop(2), Crop(6), CannedBeef),
         new("304", KitchenCatalog.Beets, 2, 16, 2, Crop(1), Produce.RawPotato, Peas),
         new("306", KitchenCatalog.Stew, 3, 32, 3, Produce.RawPotato, Crop(4), Crop(5), CannedBeef),
+        // Existing crafts still need their original recipe for timing and collection.
+        new("302", KitchenCatalog.Crackers, 1, 6, 2, Crop(6, true), Biscuit, Herring),
+        new("303", KitchenCatalog.Noodles, 1, 10, 2, Crop(0, true), InstantNoodles, Jerky),
         new("410", Crop(3), 1, 10, 1, Produce.RawPotato),
         new("401", Produce.SeedFor(0), 1, 5, Propagation.Count(0), Crop(0)),
         new("402", Produce.SeedFor(8), 1, 5, Propagation.Count(8), Crop(8))

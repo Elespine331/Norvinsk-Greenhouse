@@ -184,8 +184,19 @@ internal static class Homestead
         }
         if(left.Values.Any(n=>n!=0))return TomatoBed.Fail(session,"温室建造物资不齐");
 
-        // Reuse the native per-item deletion receipts, but do not register a
-        // crafting job. Restore lists and prior receipts on unexpected failure.
+        return HandOverUnits(p, session, selected, () =>
+        {
+            area.ExtensionData[Tier]=level;
+            area.ExtensionData[End]=Now+job.Seconds;
+        });
+    }
+
+    // Only validated, unstacked items without children may enter this path.
+    // Commit the order after the native inventory has receipted every debit.
+    internal static ItemEventRouterResponse HandOverUnits(PmcData p, MongoId session,
+        HashSet<MongoId> selected, Action commit)
+    {
+        var stash=p.Inventory?.Items ?? throw new InvalidOperationException("Missing inventory");
         var output=TomatoBed.Outputs.GetOutput(session);
         var deletes=output.ProfileChanges?[session]?.Items?.DeletedItems ?? throw new InvalidOperationException("Missing item output");
         var previous=deletes.ToList();
@@ -196,8 +207,7 @@ internal static class Homestead
             foreach(var id in selected)Inventory.RemoveItem(p,id,session,output);
             if(stash.Count+selected.Count!=originals.Length || deletes.Count!=previous.Count+selected.Count ||
                 stash.Any(x=>selected.Contains(x.Id)))throw new InvalidOperationException("Incomplete handover");
-            area.ExtensionData[Tier]=level;
-            area.ExtensionData[End]=Now+job.Seconds;
+            commit();
             return output;
         }
         catch

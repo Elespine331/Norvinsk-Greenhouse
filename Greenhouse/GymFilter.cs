@@ -6,7 +6,7 @@ using Panels=Il2CppSystem.Collections.Generic.Dictionary<EFT.Hideout.EPanelType,
 
 namespace GreenhouseLab;
 
-// Filter the gym's display data before its asynchronous row creation. The
+// Filter facility display data before asynchronous row creation. The
 // producer, its timers and the stage's original RelatedProduction are shared
 // with the greenhouse, even when the overview or the room is unavailable.
 internal static class GymFilter {
@@ -57,15 +57,19 @@ internal static class GymFilter {
     private static void Filter(AreaScreenSubstrate __instance,Panels __result){
         try{
             const EPanelType key=EPanelType.Production;
-            if(__instance==null||__instance._dataToShow?.Template?.Type!=EAreaType.Gym||
+            var area=__instance?._dataToShow;
+            if(area?.Template?.Type is not (EAreaType.Gym or EAreaType.Kitchen)||
                __result==null||!__result.TryGetValue(key,out var panel))return;
             var production=panel?.TryCast<RelatedProduction>();
             if(production==null||production.Type!=key)return;
             var schemes=production.Data;
             if(schemes==null||schemes.Length==0)return;
+            var type=area.Template.Type;
+            var excluded=type==EAreaType.Kitchen?KitchenIngredients.RetiredWithoutOrder(area):Recipes;
+            if(excluded.Count==0)return;
             var keep=new List<BaseHideoutScheme>(schemes.Length);
             foreach(var s in schemes){
-                if(s==null||s.areaType!=(int)EAreaType.Gym||!Recipes.Contains(s._id))keep.Add(s);
+                if(s==null||s.areaType!=(int)type||!excluded.Contains(s._id))keep.Add(s);
             }
             int hidden=schemes.Length-keep.Count;
             if(hidden==0)return;
@@ -76,11 +80,11 @@ internal static class GymFilter {
             else __result[key]=new RelatedProduction(key){
                 Data=new Il2CppReferenceArray<BaseHideoutScheme>(keep.ToArray())
             };
-            Plugin.Trace($"Gym display filtered {hidden} greenhouse recipes, kept {keep.Count}");
+            Plugin.Trace($"{area.Template.Type} display filtered {hidden} greenhouse recipes, kept {keep.Count}");
         }catch(Exception e){
             if(warned)return;
             warned=true;
-            Plugin.Journal.LogWarning("Gym display filter: "+e.GetBaseException().Message);
+            Plugin.Journal.LogWarning("Hideout recipe filter: "+e.GetBaseException().Message);
         }
     }
 }

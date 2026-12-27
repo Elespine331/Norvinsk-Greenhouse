@@ -13,6 +13,7 @@ internal static class KitchenCatalog
     internal const string Beets = "676900000000000000000104";
     internal const string Cabbage = "676900000000000000000105";
     internal const string Stew = "676900000000000000000106";
+    internal const string Borscht = "676900000000000000000107";
 }
 
 public sealed partial class ProduceRegistration
@@ -75,6 +76,15 @@ public sealed partial class ProduceRegistration
                 "A pot of hot stew made with canned beef and homegrown vegetables. Before the lid even came off, a PMC volunteered to do the dishes. In all of Norvinsk, that may be rarer than finding a graphics card."),
             ["ru"] = Label("Овощное рагу с говядиной", "Рагу",
                 "Целая кастрюля горячего рагу из говяжьей тушёнки и овощей со своей грядки. Ещё крышку не успели снять, а один боец ЧВК уже вызвался помыть посуду. Такое в Норвинске, пожалуй, увидишь реже, чем видеокарту.")
+        }),
+        new(KitchenCatalog.Borscht, "gh_borscht", 145_000, 2, .56, 68, 50, new()
+        {
+            ["ch"] = Label("诺文斯克红菜汤", "红菜汤",
+                "甜菜、卷心菜和罐头牛肉慢慢炖成一锅，临出锅才撒上鲜莳萝。喝到一半，楼上传来一声闷响。有那么一瞬间，你以为是邻居又在挪家具。"),
+            ["en"] = Label("Norvinsk borscht", "Borscht",
+                "Beets and cabbage simmered with canned beef and finished with a handful of fresh dill. Halfway through the bowl you hear a thud upstairs. For a second you think the neighbors are moving furniture again."),
+            ["ru"] = Label("Борщ по-норвински", "Борщ",
+                "Свёклу и капусту долго томили с говяжьей тушёнкой. Свежий укроп добавили в самом конце. Не успел ты съесть и полтарелки, как наверху что-то глухо бухнуло. На секунду показалось, что соседи опять двигают мебель.")
         })
     ];
 
@@ -86,8 +96,12 @@ public sealed partial class ProduceRegistration
         foreach (var dish in Dishes)
         {
             string source = dish.Width == 2 ? Iskra : SaladBox;
-            Register(dish.Id, source, Food, dish.Price, dish.Code,
-                Edible("default", dish.Weight, dish.Width, 1, dish.Energy, dish.Water), dish.Labels);
+            var food = Edible("default", dish.Weight, dish.Width, 1, dish.Energy, dish.Water);
+            // Keep the large inventory donor, but use EFT's spoon animation for
+            // a tray or bowl. The ration rig holds a sachet upright by its edge.
+            if (source == Iskra && templates.Items[SaladBox].Properties?.UsePrefab is { } spoon)
+                food.UsePrefab = spoon with { };
+            Register(dish.Id, source, Food, dish.Price, dish.Code, food, dish.Labels);
         }
     }
 }

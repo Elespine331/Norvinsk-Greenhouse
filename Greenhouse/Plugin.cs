@@ -11,7 +11,7 @@ namespace GreenhouseLab;
 [BepInPlugin(Id,"Elespine233-NorvinskGreenhouse",ReleaseVersion)]
 public sealed class Plugin : BasePlugin {
     internal const string Id="com.elespine233.norvinskgreenhouse";
-    internal const string ReleaseVersion="0.10.3";
+    internal const string ReleaseVersion="0.10.4";
 
     [System.Diagnostics.Conditional("DEBUG")]
     internal static void Trace(string message)=>Journal.LogDebug(message);
@@ -37,9 +37,11 @@ public sealed class Plugin : BasePlugin {
         if(!build.HasValue)Log.LogInfo("无法确认 EFT 版本，将继续校验藏身处布局和模型。");
         SceneWarning=ReleaseGuard.CheckPlugins(BepInEx.Paths.PluginPath,dll,plugins?.Keys,s=>Log.LogWarning(s));
         if(SceneWarning!=null)Log.LogWarning("温室场景已停用。"+SceneWarning);
-        // Neither patch depends on altering the hideout. Keep the native gym
+        // These patches work independently of the scene. Keep the native gym
         // recipe list and the market previews usable on a layout conflict.
         GymFilter.Install();
+        KitchenIngredients.Install();
+        BorschtSearch.Install();
         AddComponent<CorridorDriver>();
     }
 }
@@ -111,5 +113,10 @@ public sealed class CorridorDriver : MonoBehaviour {
         var old=room;room=null;
         try{old?.Dispose();}catch(Exception e){Plugin.Journal.LogWarning("Scene disposal: "+e.Message);}
     }
-    public void OnDestroy()=>ResetRoom();
+    public void LateUpdate()=>MealInHands.Tick();
+    public void OnDisable()=>MealInHands.Clear();
+    public void OnDestroy(){
+        MealInHands.Clear();
+        ResetRoom();
+    }
 }

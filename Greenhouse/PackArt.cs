@@ -21,11 +21,16 @@ internal static class PackArt {
         if(tpl==Soil)return 75;
         if(tpl=="676700000000000000000072")return 2;
         if(tpl=="676700000000000000000073")return 3;
-        if(tpl.StartsWith("67690000000000000000010",StringComparison.Ordinal) && tpl[23]>='1' && tpl[23]<='6')return 100+tpl[23]-'0';
+        if(tpl.StartsWith("67690000000000000000010",StringComparison.Ordinal) && tpl[23]>='1' && tpl[23]<='7')return 100+tpl[23]-'0';
         if(!tpl.StartsWith(Prefix,StringComparison.Ordinal)||tpl[21]!='0')return -1;
         if(tpl[22]=='9'&&tpl[23]=='1')return 91;
         if(tpl[22]<'1'||tpl[22]>'8'||tpl[23]<'1'||tpl[23]>'3')return -1;
         return 10*(tpl[22]-'0')+tpl[23]-'0';
+    }
+    internal static int EdibleKey(string tpl) {
+        int k=Key(tpl);
+        if(k is >=101 and <=107)return k;
+        return k is >=2 and <=83 && k%10 is 2 or 3 ? k : -1;
     }
     private sealed class Entry {
         public byte[] Icon, Atlas, Mesh, Normal, Surface;
@@ -82,6 +87,7 @@ internal static class PackArt {
             }
             AddSupplement(RawPotato,"RawPotato");
             AddSupplement(GoldGranules,"GoldGranules");
+            AddSupplement(107,"Borscht");
             entries=loaded;
             var target=AccessTools.Method(typeof(ItemViewFactory),nameof(ItemViewFactory.LoadItemIcon),
                 new[]{typeof(Item),typeof(int),typeof(bool)});
@@ -120,7 +126,7 @@ internal static class PackArt {
                     // authored PNG has already been filtered to the full cell footprint.
                     // Inventory rotation happens later, so portrait items stay portrait.
                     const int cell=63;
-                    int w=key is 22 or 23 or 101 or 105 or 106 ? 2*cell : cell;
+                    int w=key is 22 or 23 or 101 or 105 or 106 or 107 ? 2*cell : cell;
                     int h=key is 22 or 23 or 31 or 32 or 33 or 42 or 43 or 82 or 83 or 91 or RawPotato ? 2*cell : cell;
                     if(tex.width!=w||tex.height!=h)
                         throw new InvalidDataException($"{label} expected {w}x{h}, received {tex.width}x{tex.height}");
@@ -188,20 +194,41 @@ internal static class PackArt {
             }
             float diagonal=bounds.size.magnitude;
             if(visible.Count==0||!float.IsFinite(diagonal)||diagonal<=0)return false;
+            var t=source.transform;
+            float span=diagonal*(key is 31 or 91 or 32 or 33 or 42 or 43 or 82 or 83 or 101 or 105 or 106 or 107 or RawPotato?.70f:.565f);
+            var facing=cam.transform.rotation*(key is >=101 and <=107?Quaternion.Euler(23f,-5f,-5f):Quaternion.Euler(-7f,11f,3f));
+            var x=t.InverseTransformVector(facing*Vector3.right*span);
+            var y=t.InverseTransformVector(facing*Vector3.up*span);
+            var z=t.InverseTransformVector(facing*Vector3.back*span);
+            int n=Create(e,shader,key,choice,t,t.InverseTransformPoint(bounds.center),layer,x,y,z,false);
+            child.SetActive(true);
+            foreach(var r in visible){
+                hidden.Add(r);r.forceRenderingOff=true;
+            }
+            Plugin.Trace($"{child.name} preview layer={layer} native={source.name} size={bounds.size} span={span:F4} vertices={n} mapped={normal!=null} contacts={contact!=null}");
+            return true;
+        }
+
+        // Use the same authored mesh, surface maps and contacts for the player's
+        // food. The animation's own transform supplies the basis and lifetime.
+        internal Material InHand(int key,Transform anchor,Vector3 center,int layer,
+                                 Vector3 x,Vector3 y,Vector3 z) {
+            bool choice=key<90 && key%10==3;
+            if(entries==null || !entries.TryGetValue(choice?key-1:key,out var e) || e.Mesh.Length==0)return null;
+            var shader=Shader.Find("Standard");
+            if(shader==null)return null;
+            Create(e,shader,key,choice,anchor,center,layer,x,y,z,true);
+            return material;
+        }
+
+        private int Create(Entry e,Shader shader,int key,bool choice,Transform t,
+                           Vector3 center,int layer,Vector3 x,Vector3 y,Vector3 z,bool held) {
             using var reader=new BinaryReader(new MemoryStream(e.Mesh,false));
             int n=reader.ReadInt32(),m=reader.ReadInt32();
             bool mapped=e.Normal?.Length>0 && e.Surface?.Length>0;
             if(n<=0||n>65535||m<3||m%3!=0||8L+(mapped?21L:20L)*n+2L*m!=e.Mesh.Length)
                 throw new InvalidDataException("Produce mesh layout");
             var vertices=new Vector3[n];var uv=new Vector2[n];
-            // Blender XY is the front plane with +Z towards the viewer. The
-            // mirrored camera basis also requires reversing triangle winding.
-            var t=source.transform;
-            float span=diagonal*(key is 31 or 91 or 32 or 33 or 42 or 43 or 82 or 83 or 101 or 105 or 106 or RawPotato?.70f:.565f);
-            var facing=cam.transform.rotation*(key is >=101 and <=106?Quaternion.Euler(23f,-5f,-5f):Quaternion.Euler(-7f,11f,3f));
-            var x=t.InverseTransformVector(facing*Vector3.right*span);
-            var y=t.InverseTransformVector(facing*Vector3.up*span);
-            var z=t.InverseTransformVector(facing*Vector3.back*span);
             bool mirror=Vector3.Dot(Vector3.Cross(x,y),z)<0;
             for(int i=0;i<n;i++){
                 vertices[i]=reader.ReadSingle()*x+reader.ReadSingle()*y+reader.ReadSingle()*z;
@@ -213,7 +240,7 @@ internal static class PackArt {
                 triangles[i+(mirror?2:1)]=reader.ReadUInt16();
                 triangles[i+(mirror?1:2)]=reader.ReadUInt16();
             }
-            string label="GH pack "+key.ToString("D2");
+            string label=(held?"GH meal ":"GH pack ")+key.ToString("D2");
             mesh=new Mesh{name=label};
             mesh.vertices=vertices;mesh.uv=uv;
             mesh.SetTriangles((Il2CppStructArray<int>)triangles,0,true);
@@ -256,26 +283,27 @@ internal static class PackArt {
                     material.EnableKeyword("_DETAIL_MULX2");
                 }
             }
-            // The hideout's inspection camera has a hard key. Preserve movement of
-            // the key and specular lobe without bleaching the package print.
-            material.SetVector("_Color",new Vector4(.135f,.135f,.135f,1));
-            material.SetTexture("_EmissionMap",texture);
-            float strength=choice?.261f:.235f;
-            material.SetVector("_EmissionColor",new Vector4(strength,strength,strength,1));
-            material.EnableKeyword("_EMISSION");
+            if(held){
+                // No emissive fill in a dark raid. Keep the surface responsive to
+                // the same lights as the player's hands.
+                material.SetVector("_Color",new Vector4(.82f,.82f,.82f,1));
+            }else{
+                // The hideout's inspection camera has a hard key. Preserve movement of
+                // the key and specular lobe without bleaching the package print.
+                material.SetVector("_Color",new Vector4(.135f,.135f,.135f,1));
+                material.SetTexture("_EmissionMap",texture);
+                float strength=choice?.261f:.235f;
+                material.SetVector("_EmissionColor",new Vector4(strength,strength,strength,1));
+                material.EnableKeyword("_EMISSION");
+            }
             child=new GameObject(label);child.SetActive(false);child.layer=layer;
             child.transform.SetParent(t,false);
-            child.transform.localPosition=t.InverseTransformPoint(bounds.center);
+            child.transform.localPosition=center;
             child.AddComponent<MeshFilter>().sharedMesh=mesh;
             var display=child.AddComponent<MeshRenderer>();
             display.sharedMaterial=material;
             display.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            child.SetActive(true);
-            foreach(var r in visible){
-                hidden.Add(r);r.forceRenderingOff=true;
-            }
-            Plugin.Trace($"{label} preview layer={layer} native={source.name} size={bounds.size} span={span:F4} vertices={n} mapped={mapped} contacts={contact!=null}");
-            return true;
+            return n;
         }
     }
 }

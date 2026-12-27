@@ -7,11 +7,11 @@ using static System.MathF;
 
 namespace GreenhouseLab;
 
-// Pooled inspection model. Tomatoes keep their native tray and the original 0.7 fruit overlay.
+// Pooled inspection model. Tomatoes keep their native tray with a fitted fruit insert.
 // Other market lots temporarily mask their donor's renderers via PackArt.Preview.
 internal static class TomatoPack {
     private const string Regular="676700000000000000000072", Choice="676700000000000000000073";
-    private sealed class Display {
+    internal sealed class Display {
         public GameObject Model, Child;
         public Mesh Mesh;
         public Material Skin;
@@ -82,28 +82,32 @@ internal static class TomatoPack {
     }
 
     private readonly record struct Berry(V Center,float Radius);
-    // Settle the bottom layer in the rounded tray, then drop the remaining fruit
-    // into hollows formed by their neighbours. All dimensions are in tray widths.
+    // A rounded rectangle fitted to the tray opening, in units of tray width.
+    // The lip sits a little off centre relative to the outer tabs.
+    private const float CoreX=.135f,CoreY=.025f,OffsetY=.011f,Corner=.306f;
     private static List<Berry> Pack(bool grade,float h){
         var random=new System.Random(grade?48982:4372);
         float R()=>random.NextSingle();
         var f=new List<Berry>();
-        float limitY=.453f*h;
+        // Project each centre into the opening inset by the radius, leaving
+        // room for the lobes and the slightly longer axis of a ripe fruit.
         V Bound(V p,float r){
-            float dx=.466f-r,dy=limitY-r;
-            float x=Math.Clamp(p.X,-dx,dx),y=Math.Clamp(p.Y,-dy,dy);
-            float corner=Max(0,Abs(x)-dx+.033f)+Max(0,Abs(y)-dy+.033f);
-            if(corner>.047f){x-=CopySign((corner-.047f)*.5f,x);y-=CopySign((corner-.047f)*.5f,y);}
-            return new V(x,y,p.Z);
+            float x=Math.Clamp(p.X,-CoreX,CoreX),y=Math.Clamp(p.Y,-CoreY,CoreY);
+            float dx=p.X-x,dy=p.Y-y,limit=Corner-.011f-r;
+            float dist2=dx*dx+dy*dy;
+            if(dist2<=limit*limit)return p;
+            float k=limit/Sqrt(dist2);
+            return new V(x+k*dx,y+k*dy,p.Z);
         }
-        for(int i=0;i<25;i++){
-            float r=grade?.067f+.021f*R():.061f+.030f*R();
-            f.Add(new Berry(Bound(new V(R()-.5f,(R()-.5f)*h,.043f*R()-.020f),r),r));
+        int lowerCount=grade?21:23;
+        for(int i=0;i<lowerCount;i++){
+            float r=grade?.063f+.018f*R():.055f+.027f*R();
+            f.Add(new Berry(Bound(new V(R()-.5f,(R()-.5f)*h,.043f*R()-.010f),r),r));
         }
         for(int pass=0;pass<160;pass++)for(int i=0;i<f.Count;i++){
             for(int j=i+1;j<f.Count;j++){
                 var a=f[i];var b=f[j];var delta=a.Center-b.Center;
-                float touching=.991f*(a.Radius+b.Radius);
+                float touching=1.003f*(a.Radius+b.Radius);
                 float dist=delta.Length();
                 if(dist>=touching)continue;
                 delta.Z=0;
@@ -112,22 +116,27 @@ internal static class TomatoPack {
                 f[j]=b with{Center=Bound(b.Center-relief,b.Radius)};
             }
         }
-        for(int i=0;i<14;i++){
-            float radius=grade?.069f+.017f*R():.061f+.023f*R();
+        // Preserve the two existing portions. Settle the extra fruit into
+        // the lowest hollows, with a height cap for the top layer.
+        int targetCount=grade?33:38;
+        for(int i=0;i<24&&f.Count<targetCount;i++){
+            float radius=grade?.065f+.014f*R():.055f+.022f*R();
             V best=default;float score=float.MaxValue;
             for(int j=0;j<215;j++){
                 var p=Bound(new V(.90f*(R()-.5f),h*.90f*(R()-.5f),0),radius);
-                float level=.022f;
+                float level=.035f;
                 foreach(var b in f){
-                    float reach=.982f*(radius+b.Radius);
+                    float reach=.980f*(radius+b.Radius);
                     float z2=reach*reach-(p.X-b.Center.X)*(p.X-b.Center.X)-(p.Y-b.Center.Y)*(p.Y-b.Center.Y);
                     if(z2>0)level=Max(level,b.Center.Z+Sqrt(z2));
                 }
                 float rank=level+.023f*p.LengthSquared()+R()*.006f;
                 if(rank<score){score=rank;best=new V(p.X,p.Y,level);}
             }
-            if(best.Z<.123f)f.Add(new(best,radius));
+            if(best.Z<.150f)f.Add(new(best,radius));
         }
+        for(int i=0;i<f.Count;i++)
+            f[i]=f[i] with{Center=f[i].Center+V.UnitY*OffsetY};
         return f;
     }
 
@@ -142,36 +151,47 @@ internal static class TomatoPack {
         MeshRenderer host=null;
         float largest=0;
         foreach(var r in model.GetComponentsInChildren<MeshRenderer>(false)){
-            if(r==null||!r.enabled||r.gameObject.name=="GH box fruit")continue;
-            float area=r.bounds.size.sqrMagnitude;
+            if(r==null||!r.enabled||r.gameObject.name=="GH box fruit"||
+               r.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)continue;
+            float area=r.localBounds.size.sqrMagnitude;
             if(area>largest){largest=area;host=r;}
         }
         if(host==null){Pending("no active mesh renderer on "+model.name);return false;}
         Transform t=host.transform;
         var bounds=host.localBounds;
         var widths=bounds.size;
-        var axes=new[]{Vector3.right,Vector3.up,Vector3.forward};
-        var lengths=new[]{widths.x,widths.y,widths.z};
-        var scale=axes.Select(a=>t.TransformVector(a).magnitude).ToArray();
-        var order=Enumerable.Range(0,3).OrderBy(i=>lengths[i]*scale[i]).ToArray();
-        int thick=order[0],depth=order[1],wide=order[2];
-        if(scale.Min()<1e-7f || lengths.Min()<1e-7f)return false;
-        Vector3 localTop=axes[thick];
-        var worldCenter=t.TransformPoint(bounds.center);
-        var look=cam.orthographic?-cam.transform.forward:cam.transform.position-worldCenter;
-        if(Vector3.Dot(t.TransformVector(localTop),look)<0)localTop=-localTop;
-        Vector3 localX=axes[wide],localY=Vector3.Cross(localTop,localX);
-        float w=lengths[wide]*scale[wide],h=lengths[depth]*scale[depth]/w;
-        float rim=lengths[thick]*scale[thick]*.5f/w;
-        Plugin.Trace($"Tomato inspect {d.Code[^2..]} root={model.name} src={host.name} layer={host.gameObject.layer} center={bounds.center.ToString("F5")} size={widths.ToString("F5")} scale={t.lossyScale.ToString("F5")} world={worldCenter} rot={t.eulerAngles} localRot={t.localEulerAngles} top={localTop} cam={cam.transform.position} look={cam.transform.eulerAngles} width={w:F4} depth={h:F4} rim={rim:F4}");
-        var x=localX*(w/scale[wide]);var y=localY*(w/scale[depth]);var z=localTop*(w/scale[thick]);
+        // Work entirely in tray-local coordinates. The open face is +Y,
+        // regardless of how far the inspection camera has already rotated.
+        if(widths.x<1e-7f||widths.y<1e-7f||widths.z<1e-7f)return false;
+        float w=widths.x,h=widths.z/w,rim=widths.y*.5f/w;
+        Plugin.Trace($"Tomato inspect {d.Code[^2..]} root={model.name} src={host.name} center={bounds.center.ToString("F5")} size={widths.ToString("F5")} width={w:F4} depth={h:F4} rim={rim:F4}");
         var shader=Shader.Find("Standard");
         if(shader==null)return false;
-        d.Child=new GameObject("GH box fruit");
+        Generate(d,t,bounds.center,host.gameObject.layer,w,h,rim,shader,false);
+        d.Child.SetActive(true);
+        return true;
+    }
+
+    internal static Display InHand(int key,Transform root,int layer) {
+        var shader=Shader.Find("Standard");
+        if(shader==null)return null;
+        var d=new Display{Code=key==3?Choice:Regular};
+        try{
+            // The use rig's lid is hinged above the local XY plane, whereas
+            // the inspection tray faces local +Y. Leave the working lid intact.
+            Generate(d,root,new Vector3(0,-.0063f,-.0005f),layer,.16475f,.785f,.17f,shader,true);
+            d.Child.transform.localRotation=Quaternion.Euler(90,0,0);
+            return d;
+        }catch{d.Release();throw;}
+    }
+
+    private static void Generate(Display d,Transform t,Vector3 centerPoint,int layer,
+                                 float w,float h,float rim,Shader shader,bool held) {
+        d.Child=new GameObject(held?"GH meal tomatoes":"GH box fruit");
         d.Child.SetActive(false);
-        d.Child.layer=host.gameObject.layer;
+        d.Child.layer=layer;
         d.Child.transform.SetParent(t,false);
-        d.Child.transform.localPosition=bounds.center;
+        d.Child.transform.localPosition=centerPoint;
 
         // The inspection rig has a much harder key than the room. Let a small live
         // diffuse term respond to rotation, with soft cavity light baked into each
@@ -195,20 +215,21 @@ internal static class TomatoPack {
         var verts=new List<Vector3>();var uv=new List<Vector2>();var faces=new List<int>();
         var normals=new List<Vector3>();
         int Add(V p,V n,float u,float v){
-            verts.Add(x*p.X+y*p.Y+z*p.Z);
-            normals.Add((localX*(n.X*scale[wide])+localY*(n.Y*scale[depth])+localTop*(n.Z*scale[thick])).normalized);
+            verts.Add(new Vector3(p.X,p.Z,-p.Y)*w);
+            normals.Add(new Vector3(n.X,n.Z,-n.Y));
             uv.Add(new Vector2(u,v));return verts.Count-1;
         }
         int Green(V p,V n,float tint)=>Add(p,n,.76f+.22f*tint,.944f);
         void Tri(int a,int b,int c){faces.Add(a);faces.Add(b);faces.Add(c);}
         void Quad(int a,int b,int c,int e){Tri(a,b,c);Tri(a,c,e);}
-        const float lift=.001f;
-        float top=rim+lift;
-        int center=Add(new V(0,0,top),V.UnitZ,.34f,.935f);
-        static float Curve(float a)=>CopySign(Pow(Abs(a),.27f),a);
+        // The dark liner meets the inside bevel just below the lip.
+        float top=rim-.024f;
+        int center=Add(new V(0,OffsetY,top),V.UnitZ,.34f,.935f);
         for(int i=0;i<72;i++){
-            float a=Tau*i/72;
-            var q=new V(.458f*Curve(Cos(a)),.453f*h*Curve(Sin(a)),top);
+            int arc=i/18;
+            float a=(arc+i%18/17f)*(PI*.5f);
+            var q=new V((arc is 0 or 3?CoreX:-CoreX)+Corner*Cos(a),
+                OffsetY+(arc<2?CoreY:-CoreY)+Corner*Sin(a),top);
             Add(q,V.UnitZ,.34f+q.X*.69f,.935f+q.Y*.135f);
             Tri(center,i+1,1+(i+1)%72);
         }
@@ -238,7 +259,7 @@ internal static class TomatoPack {
             var berry=fruit[i];V c=berry.Center;
             float r=berry.Radius;
             float tilt=Tau*J(),rot=Tau*J();
-            float axisZ=J()*1.38f+.34f;
+            float axisZ=J()*1.20f+.46f;
             if(i%8==2)axisZ=.91f;
             float radial=Sqrt(1-Min(1,axisZ*axisZ));
             var n=V.Normalize(new V(radial*Cos(tilt),radial*Sin(tilt),Max(-.34f,Min(1,axisZ))));
@@ -246,9 +267,11 @@ internal static class TomatoPack {
             bool stalk=n.Z>-.13f && (i%5!=1||grade);
             if(stalk)foreach(var other in fruit){
                 if(other==berry)continue;
-                if(V.DistanceSquared(c+n*r*1.18f,other.Center)<other.Radius*other.Radius*1.19f){stalk=false;break;}
+                // Reserve clearance for all five sepals, including curled tips.
+                float guard=other.Radius*1.05f+.53f*r;
+                if(V.DistanceSquared(c+n*r*.98f,other.Center)<guard*guard){stalk=false;break;}
             }
-            float ellipse=(grade?1.00f:1.03f)+.15f*J();
+            float ellipse=(grade?1.00f:1.015f)+.095f*J();
             var hue=grade?V.Lerp(new V(138,30,19),new V(196,55,33),random.NextSingle())
                          :V.Lerp(new V(132,32,18),new V(196,62,30),random.NextSingle());
             if(!grade&&i%8==2)hue=new V(195,112,43);
@@ -287,7 +310,7 @@ internal static class TomatoPack {
                 }
             }
             if(!stalk)continue;
-            var hub=c+n*(r*ellipse*.93f);
+            var hub=c+n*(r*ellipse*.89f);
             float light=Occlusion(i,hub,n);
             hub+=floor;
             // Taper the calyx over the shoulders with a raised vein and curled tips.
@@ -298,25 +321,34 @@ internal static class TomatoPack {
                 int start=verts.Count;
                 for(int q=0;q<=4;q++){
                     float s=q*.25f,reach=length*s;
-                    var p=hub+r*(reach*dir+right*(s*s*bend)+n*(.023f+.103f*Sin(s*PI)-.12f*s*s));
+                    var p=hub+r*(reach*dir+right*(s*s*bend)+n*(.023f*s+.145f*Sin(s*PI)-.112f*s*s));
                     float wd=r*(.012f+.089f*Sin(PI*Pow(s,.65f)));
                     var normal=V.Normalize(n+dir*reach);
+                    // Fold a thin underside into each sepal and seal its tip.
                     Green(p-right*wd,normal,light*.31f);
                     Green(p+n*(wd*.365f),normal,light*.89f);
                     Green(p+right*wd,normal,light*.53f);
+                    Green(p+right*wd,-normal,light*.53f);
+                    Green(p-n*(r*.012f),-normal,light*.23f);
+                    Green(p-right*wd,-normal,light*.31f);
                     if(q==0)continue;
-                    int j=start+q*3;
-                    Quad(j-3,j,j+1,j-2);Quad(j-2,j+1,j+2,j-1);
-                }
-                for(int q=0;q<15;q++){verts.Add(verts[start+q]);uv.Add(uv[start+q]);normals.Add(-normals[start+q]);}
-                for(int q=1;q<=4;q++){
-                    int j=start+15+q*3;
-                    Quad(j-3,j-2,j+1,j);Quad(j-2,j-1,j+2,j+1);
+                    int j=start+q*6;
+                    Quad(j-6,j,j+1,j-5);Quad(j-5,j+1,j+2,j-4);
+                    Quad(j-3,j+3,j+4,j-2);Quad(j-2,j+4,j+5,j-1);
+                    if(q==4){
+                        int edge=Green(p-right*wd,dir,light*.31f);
+                        Green(p-n*(r*.012f),dir,light*.23f);
+                        Green(p+right*wd,dir,light*.53f);
+                        Green(p+n*(wd*.365f),dir,light*.89f);
+                        Quad(edge,edge+1,edge+2,edge+3);
+                    }
                 }
             }
             var tip=hub+n*(r*(.28f+.18f*J()))+b*r*.122f;
+            // Shorten low stems so a sideways cut end stays inside the lip.
+            if(tip.Z<rim+.05f*r)tip=V.Lerp(hub,tip,.66f);
             for(int k=0;k<=8;k++){
-                var dir=a*Cos(Tau*k/8)+b*Sin(Tau*k/8);
+                var dir=a*Cos(Tau*(k%8)/8)+b*Sin(Tau*(k%8)/8);
                 int p=Green(hub+dir*r*.075f,dir,.31f*light);
                 Green(tip+dir*r*.042f,dir,.69f*light);
                 if(k>0)Quad(p-2,p,p+1,p-1);
@@ -324,7 +356,7 @@ internal static class TomatoPack {
             // The cut end has its own cap vertices. Side normals point across the stem.
             int cap=Green(tip,n,.58f*light);
             for(int k=0;k<=8;k++){
-                var dir=a*Cos(Tau*k/8)+b*Sin(Tau*k/8);
+                var dir=a*Cos(Tau*(k%8)/8)+b*Sin(Tau*(k%8)/8);
                 int edge=Green(tip+dir*r*.042f,n,.72f*light);
                 if(k>0)Tri(cap,edge-1,edge);
             }
@@ -341,17 +373,18 @@ internal static class TomatoPack {
         d.Skin.SetFloat("_GlossyReflections",0);
         d.Skin.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
         d.Skin.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
-        d.Skin.SetVector("_Color",new Vector4(.101f,.101f,.101f,1));
-        d.Skin.SetTexture("_EmissionMap",d.Atlas);
-        d.Skin.SetVector("_EmissionColor",new Vector4(.376f,.376f,.376f,1));
-        d.Skin.EnableKeyword("_EMISSION");
+        if(held)d.Skin.SetVector("_Color",new Vector4(.87f,.87f,.87f,1));
+        else{
+            d.Skin.SetVector("_Color",new Vector4(.101f,.101f,.101f,1));
+            d.Skin.SetTexture("_EmissionMap",d.Atlas);
+            d.Skin.SetVector("_EmissionColor",new Vector4(.376f,.376f,.376f,1));
+            d.Skin.EnableKeyword("_EMISSION");
+        }
         d.Mesh.vertices=verts.ToArray();d.Mesh.uv=uv.ToArray();d.Mesh.normals=normals.ToArray();
         d.Mesh.SetTriangles((Il2CppStructArray<int>)faces.ToArray(),0,true);
         d.Child.AddComponent<MeshFilter>().sharedMesh=d.Mesh;
         var renderer=d.Child.AddComponent<MeshRenderer>();
         renderer.sharedMaterial=d.Skin;
         renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        d.Child.SetActive(true);
-        return true;
     }
 }

@@ -72,7 +72,8 @@ internal sealed partial class Room {
     private static bool EscapeBoard(HideoutScreenOverlay __instance,ECommand __0,ref InputNode.ETranslateResult __result){
         var r=activeRoom;
         if(r==null||!r.BoardOpen||r.selecting||__0!=ECommand.Escape||__instance!=r.screen)return true;
-        r.CloseGreenhouse();__result=InputNode.ETranslateResult.BlockAll;
+        if(!r.DismissPlots())r.CloseGreenhouse();
+        __result=InputNode.ETranslateResult.BlockAll;
         return false;
     }
     // AreasPanel consumes the command before the overlay while the cursor
@@ -128,18 +129,36 @@ internal sealed partial class Room {
         Info($"Overview click {BedNames[target]} crop={job.Crop} seed={job.Seed} batch={b.batch}");
         ActOnBed(job.Seed?"checkSeed":"check",true,job.Gold);
     }
+    private int kitchenFrame;
     private void ToKitchen(){
         if(!BoardOpen||BoardBusy)return;
-        if(home!=null)foreach(var a in home.AreaDatas){
-            if((int)a.Template.Type!=8)continue;
-            ToggleBoard(false);
-            Info("Overview opening native nutrition unit");
-            screen.AreaSelected(a,false);
+        if(KitchenPanel()==null){BoardNotice("未找到营养部。");return;}
+        // The old stage and its input handlers live until the end of the
+        // current frame. Let them retire before selecting another facility.
+        ToggleBoard(false);
+        kitchenFrame=Time.frameCount+1;
+    }
+    private AreaPanel KitchenPanel(){
+        var panels=screen?._areasPanel?._areaPanelsContainer;
+        if(panels!=null)foreach(var panel in panels.GetComponentsInChildren<AreaPanel>(true))
+            if(panel!=null && panel.Data?.Template?.Type==EFT.EAreaType.Kitchen && panel._onSelected!=null)
+                return panel;
+        return null;
+    }
+    private void EnterKitchen(){
+        if(kitchenFrame==0||Time.frameCount<kitchenFrame)return;
+        kitchenFrame=0;
+        if(boardUp||!ActiveScreen())return;
+        // Use the same selection callback as the native bottom rail. It
+        // coordinates both the camera and the asynchronous facility window.
+        if(KitchenPanel() is {} panel){
+            panel._onSelected.Invoke(panel);
             return;
         }
-        BoardNotice("未找到营养部。");
+        SiteNotice("未找到营养部。");
     }
     private void DisposeBoard(){
+        kitchenFrame=0;
         benchOrder=null;benchPage=false;
         CloseNative();
         HideBedView();DisposeGreenhousePin();DropRail();
@@ -184,6 +203,7 @@ internal sealed partial class Room {
             RetirePanels();
             if(switchUntil>0 || backToBed)CompleteTransition();
             if(uiRoot==null || screen==null)return;
+            EnterKitchen();
             // The gym filters its own recipe view, even if this overlay is gone.
             bool available=ActiveScreen();
             TrimGymNotifications();

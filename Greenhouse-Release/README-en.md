@@ -1,8 +1,8 @@
-# Norvinsk Greenhouse 0.10.3 · A Place to Call Home
+# Norvinsk Greenhouse 0.10.4 · A Place to Call Home
 
 [中文说明](README.md) · Windows · SPT 5.0.0 single player · EFT 1.3.5.1-48982
 
-Build a greenhouse behind the Gym. Start with two soil beds and expand to four beds, two hydroponic racks and a propagation bench. Save seeds from nine crops, prepare six dishes at the Nutrition Unit and trade your harvest through eight barters.
+Build a greenhouse behind the Gym. Start with two soil beds and expand to four beds, two hydroponic racks and a propagation bench. Save seeds from nine crops, prepare seven dishes at the Nutrition Unit and trade your harvest through eight barters.
 
 **No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Item names and descriptions are available in Chinese, English and Russian. Greenhouse controls, messages and the optional offline tools are primarily in Chinese. Other builds, modified room files and multiplayer, including Fika, have not been tested.
 
@@ -36,7 +36,7 @@ If your system blocks the scripts, make your own backup and merge the three fold
 
 ## First launch
 
-Start the server and look for `[Norvinsk Greenhouse] Server 0.10.3 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.3 | EFT 48982` and `Greenhouse item icons loaded: 37`. If only one half loads, quit and check the installation before playing.
+Start the server and look for `[Norvinsk Greenhouse] Server 0.10.4 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.4 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
 
 Finish dismantling the Defective Wall, including the final completion step in the Hideout. The room must reach stage 6 even if the Gym is already available. Look for the sprout next to the Gym on the bottom bar. A new greenhouse starts at 00. Open the build or upgrade screen to check the exact materials and available quantities. Confirming the handover consumes everything shown, including tools.
 
@@ -46,7 +46,19 @@ Finish dismantling the Defective Wall, including the final completion step in th
 | 02 | Greenhouse 1, Workbench 2, Water Collector 2 | 4 h | Soil beds 02A and 02B |
 | 03 | Greenhouse 2, Generator 2, Illumination 3, Medstation 2, Nutrition Unit 2 | 12 h | Lettuce and mini cucumber racks, propagation bench |
 
-Construction continues offline without power. Reopen the Hideout to complete it. Existing beds stay usable during upgrades. Growing crops and propagating seeds require power. Jaeger sells seed stock and supplies. Use a full 0.6 L water bottle and either potting mix for soil or nutrient concentrate for hydroponics. Harvest or save seeds when ripe. The bench takes one ordinary harvest for propagation, including raw potatoes only. Cook at the Nutrition Unit. In first person, press F8 near the door, then aim at an active bed or rack and use the game's interaction key.
+Construction continues offline without power. Reopen the Hideout to complete it. You can return to the planting screen and use your existing beds during upgrades.
+
+### Planting and cooking
+
+Select a free soil bed from the dropdown at the top of the greenhouse. The bed number beside each planting recipe updates to match. In first person, press F8 near the door, then aim at an active bed or rack and use the game's interaction key.
+
+Growing crops and using the propagation bench require power. Jaeger sells seed stock and supplies. Use a full 0.6 L water bottle and either potting mix for soil or nutrient concentrate for hydroponics. Harvest or save seeds when ripe.
+
+**Extracting seeds.** At **Nutrition Unit level 1**, you can use one tray of cherry tomatoes or one portion of mini cucumbers to make five packets of seeds for that crop. **Greenhouse level 3** unlocks the propagation bench for all nine crops. The same two recipes take five minutes at either station before crafting bonuses. Both stations accept only ordinary produce for propagation. Use raw potatoes for seed stock.
+
+**Cooking meals.** The Nutrition Unit uses ordinary vegetables first and accepts choice produce of the same kind when needed. You can mix grades without changing cooking time or yield.
+
+**Norvinsk borscht** requires a level 3 Nutrition Unit. Combine one beet, one cabbage, one bunch of dill and one small can of beef stew. A pot makes three servings in 40 minutes before crafting bonuses.
 
 ### Greenhouse controls
 

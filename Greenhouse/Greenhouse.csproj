@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>NorvinskGreenhouse</AssemblyName>
-    <Version>0.10.3</Version>
+    <Version>0.10.4</Version>
     <Authors>Norvinsk Greenhouse</Authors>
     <Product>Norvinsk Greenhouse</Product>
     <DebugType>none</DebugType>
@@ -21,8 +21,10 @@
     <EmbeddedResource Include="Foundry\Produce08\Produce.ghp" LogicalName="Greenhouse.Produce08" />
     <EmbeddedResource Include="Foundry\Produce08\RawPotato.ghp" LogicalName="Greenhouse.RawPotato" />
     <EmbeddedResource Include="Foundry\Produce08\GoldGranules.ghp" LogicalName="Greenhouse.GoldGranules" />
+    <EmbeddedResource Include="Foundry\Produce08\Borscht.ghp" LogicalName="Greenhouse.Borscht" />
     <EmbeddedResource Include="Foundry\SeedLabels.ghl" LogicalName="Greenhouse.SeedLabels" />
     <Reference Include="$(Interop)\Cinemachine.dll" Private="false"/>
+    <Reference Include="$(Interop)\Comfort.dll" Private="false"/>
     <Reference Include="$(Interop)\Diz.Binding.dll" Private="false"/>
     <Reference Include="$(Interop)\Sirenix.Serialization.dll" Private="false"/>
     <Reference Include="$(Core)\BepInEx.Core.dll;$(Core)\BepInEx.Unity.IL2CPP.dll;$(Core)\Il2CppInterop.Runtime.dll;$(Core)\Il2CppInterop.Common.dll;$(Core)\0Harmony.dll" Private="false"/>

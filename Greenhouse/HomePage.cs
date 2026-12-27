@@ -21,7 +21,8 @@ internal sealed partial class Room {
 
     private sealed class BuildView {
         internal readonly List<ItemRequirementPanel> Items=new();
-        internal TextMeshProUGUI Clock,Status;
+        internal TextMeshProUGUI Clock;
+        internal Image Progress;
         internal DefaultUIButton Confirm;
         internal bool Ready;
     }
@@ -67,83 +68,106 @@ internal sealed partial class Room {
         2=>"接通 02 号土床的水路，增加 02A、02B，四格可同时种植。",
         _=>"增加生菜和迷你黄瓜水培架，实验台可用九种普通鲜品繁育种料。"
     };
+    // Use EFT's own stacking, label styles and requirement prefabs. The
+    // greenhouse owns its construction order, so the view never calls
+    // SelectArea or assigns a fake next stage to a live hideout facility.
+    private void ShowConstruction(NativeList n){
+        var c=state.build;
+        var v=n.Site;
+        var frame=n.Frame;
+        var panels=frame._areaSubstrateSettings.Panels;
+        var parent=frame._currentStageContainer;
+        bool atMax=c.level==3;
+        bool building=c.finish>0;
+        v.Ready=!atMax&&c.finish==0&&c.materials.All(m=>m.have>=m.count)&&c.areas.All(a=>a.have>=a.need);
+        var mode=atMax?EAreaStatus.NoFutureUpgrades:c.level==0?
+            building?EAreaStatus.Constructing:v.Ready?EAreaStatus.ReadyToConstruct:EAreaStatus.LockedToConstruct:
+            building?EAreaStatus.Upgrading:v.Ready?EAreaStatus.ReadyToUpgrade:EAreaStatus.LockedToUpgrade;
+        if(frame._areaStatusImage!=null&&frame._areaPanelSettings.StatusAreaMap.TryGetValue(mode,out var face)){
+            frame._areaStatusImage.sprite=face;
+            frame._areaStatusImage.gameObject.SetActive(face!=null);
+        }
+
+        // The next-stage viewport is deliberately disabled. Its action and
+        // back buttons can't receive input here. Use the matching footer on
+        // the visible stage, and bind only this instance to our handover.
+        var footer=frame._nextLevelButton;
+        if(!atMax&&c.finish==0){
+            v.Confirm=footer;
+            footer.SetRawText(c.level==0?"建造温室":$"升级至 {c.next:D2} 级",22);
+            Wire(n,footer,StartBuilding);
+            EnableButton(footer,true,v.Ready);
+        }else if(c.level>0){
+            footer.SetRawText($"返回 {c.level:D2} 级温室",18);
+            Wire(n,footer,()=>SwitchDesk(false));
+            EnableButton(footer,true,true);
+        }
+
+        var description=Obj.Instantiate(panels[EPanelType.Description].Cast<DescriptionPanel>(),parent,false);
+        description.gameObject.SetActive(true);
+        description._descriptionLabel.text=atMax?"温室已全部建成。":c.finish<0?"温室施工记录异常，已暂停上交。请检查存档。":
+            building?"材料已上交，离线期间继续施工。"+(c.level>0?"原有床位照常使用。":""):
+            c.level==0?"把健身区后面的空房改成温室。施工期间无需供电。":
+            "升级期间原有床位照常使用，离线施工无需供电。";
+        if(!atMax&&c.finish==0)ShowRequirements(n,c);
+        ShowImprovements(n,c);
+        if(!atMax&&c.finish>=0){
+            var time=Obj.Instantiate(panels[EPanelType.ConstructionTime].Cast<ConstructionTimePanel>(),parent,false);
+            time.gameObject.SetActive(true);
+            if(building){
+                v.Clock=time._constructTimeLabel;
+                foreach(var label in time.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    if(label!=v.Clock&&!string.IsNullOrWhiteSpace(label.text))label.text="剩余时间";
+                v.Progress=frame._areaPanel.AreaIconCreated?._constructingImage;
+            }else{
+                time._constructTimeLabel.text=c.seconds%3600==0?$"{c.seconds/3600} 小时":TimeSpan.FromSeconds(c.seconds).ToString(@"hh\:mm\:ss");
+            }
+        }
+        LayoutRebuilder.ForceRebuildLayoutImmediate(parent);
+        frame._contentLayout.preferredHeight=Math.Min(frame._maxHeight,Math.Max(240,parent.rect.height+80));
+        n.Ready=true;
+        Info($"Construction menu: {c.level} -> {c.next}, finish={c.finish}, rows={v.Items.Count}, ready={v.Ready}");
+    }
+
     private static string AreaTitle(int type)=>type switch {
         22=>"易碎墙",23=>"健身区",4=>"发电机",8=>"营养部",
         10=>"工作台",6=>"集水器",15=>"照明",7=>"医疗站",_=>"设施 "+type
     };
-    private static string RequirementLine(Facility r){
-        var need=r.type==22?"拆除完毕":r.need+" 级";
-        var enough=r.have>=r.need;
-        return $"<color=#{(enough?"8AD4E7":"FF936B")}>{AreaTitle(r.type)}  {need}</color>"+
-            (enough?"":r.type==22?"   未完成":$"   当前 {r.have}");
-    }
-    private void ShowConstruction(NativeList n){
-        var view=n.Site;
-        var c=state.build;
-        var body=new GameObject("Greenhouse · Construction").AddComponent<RectTransform>();
-        body.SetParent(n.Frame._currentStageContainer,false);
-        body.sizeDelta=new Vector2(870,520);
-        var layout=body.gameObject.AddComponent<LayoutElement>();
-        layout.minHeight=layout.preferredHeight=520;
-        layout.preferredWidth=870;
-        void Line(string text,float x,float y,float width,int size=18){
-            var label=Label(n,body,x,y,width,42,size);
-            label.text=text;
-        }
-        if(c.level==3){
-            Line("温室   /   03      已全部建成",36,38,785,24);
-            for(int i=1;i<=3;i++){
-                Line($"0{i}     {SiteName(i)}",36,i*112,780,21);
-                Line(SiteReward(i),36,i*112+38,790);
-            }
-        }else{
-            Line($"0{c.next}     {SiteName(c.next)}",36,24,788,24);
-            Line(SiteReward(c.next),36,69,805);
-            if(c.finish>0){
-                Line(c.level==0?"正在施工":"正在升级",36,170,280,20);
-                view.Clock=Label(n,body,36,219,770,60,32);
-                Line(c.level==0?"材料已上交，离线期间继续施工。":"当前床位可继续使用，离线期间继续施工。",36,303,798);
-            }else if(c.finish<0){
-                Line("温室施工记录异常，已暂停上交。请检查存档。",36,169,785);
-            }else{
-                for(int i=0;i<c.areas.Length;i++)
-                    Line(RequirementLine(c.areas[i]),36+(i%2)*404,130+(i/2)*37,400);
-                if(c.materials.All(m=>m.have>=0))ShowMaterials(n,body,c);
-                else Line("正在清点仓库物资…",36,239,760);
-                string time=c.seconds>=3600?$"{c.seconds/3600} 小时":$"{c.seconds} 秒";
-                Line("建造时间     "+time,36,415,300,20);
-                view.Status=Label(n,body,36,459,780,34,16);
-                view.Ready=c.materials.All(m=>m.have>=m.count)&&c.areas.All(a=>a.have>=a.need);
-                view.Confirm=NewButton(n,body,619,410,187,50,c.level==0?"建造":"升级",StartBuilding);
-            }
-        }
-        // AreaScreenSubstrate.Show normally supplies the scroll viewport
-        // height. This isolated frame never mutates the selected game stage.
-        var frame=n.Frame;
-        LayoutRebuilder.ForceRebuildLayoutImmediate(frame._currentStageContainer);
-        frame._contentLayout.preferredHeight=Math.Min(frame._maxHeight,layout.preferredHeight+105);
-        n.Ready=true;
-        Info($"Construction menu: {c.level} -> {c.next}, finish={c.finish}, rows={view.Items.Count}, ready={view.Ready}");
-    }
 
-    private void ShowMaterials(NativeList n,RectTransform body,Construction c){
-        var prefab=n.Frame._areaSubstrateSettings.Panels[EPanelType.Requirements].Cast<RequirementsPanel>();
-        var ui=Obj.Instantiate(prefab,body,false);
+    private void ShowRequirements(NativeList n,Construction c){
+        var frame=n.Frame;
+        var prefab=frame._areaSubstrateSettings.Panels[EPanelType.Requirements].Cast<RequirementsPanel>();
+        var ui=Obj.Instantiate(prefab,frame._currentStageContainer,false);
         ui.gameObject.SetActive(true);
-        Place(ui.transform.Cast<RectTransform>(),0,222,860,174);
-        ui._areaContainer.gameObject.SetActive(false);
         ui._traderContainer.gameObject.SetActive(false);
         ui._skillContainer.gameObject.SetActive(false);
-        ui._requirementsLabel.gameObject.SetActive(false);
-        ui._itemContainer.gameObject.SetActive(true);
-        // The prefab nests its item strip under a centre-pivot layout group.
-        // Align the strip once to this viewport, independent of the nested pivot.
-        var strip=ui._itemContainer.transform.Cast<RectTransform>();
-        strip.SetParent(body,false);
-        Place(strip,0,230,870,155);
-        float left=(870-(c.materials.Length-1)*102-90)*.5f;
+        ui._requirementsLabel.gameObject.SetActive(true);
+        ui._requirementsLabel.text=c.level==0?"建造要求":$"升级至 {c.next:D2} 级所需条件";
+        // Facility cards share an initially collapsed group with the trader
+        // and skill requirements. Expand their ancestors on this clone only.
+        for(Transform t=ui._areaContainer;t!=null&&t!=ui.transform;t=t.parent)
+            t.gameObject.SetActive(true);
+        foreach(var f in c.areas){
+            home._areaDataIndex.TryGetValue((EAreaType)f.type,out var data);
+            var row=Obj.Instantiate(ui._areaRequirementPanel,ui._areaContainer,false);
+            // Use the prerequisite's actual sprite and the required level,
+            // even if the player has already exceeded that level.
+            ShowStaticBadge(row,data?.Template?.AreaIcon,f.need);
+            var fulfilled=f.have>=f.need;
+            if(row._fulfilledStatus!=null){
+                row._fulfilledStatus.gameObject.SetActive(true);
+                row._fulfilledStatus.Show(fulfilled);
+            }
+            var level=f.type==22?(fulfilled?"已拆除":"待拆除"):$"{f.need} 级";
+            row.AreaName.text=$"{AreaTitle(f.type)}  {level}";
+            row.AreaName.color=fulfilled?row._fulfilledColor:row._failedColor;
+            row.AreaName.gameObject.SetActive(true);
+        }
+
+        bool stock=c.materials.All(m=>m.have>=0);
+        ui._itemContainer.gameObject.SetActive(stock);
+        if(!stock)return;
         home.RecalculatePlayerItems();
-        int i=0;
         foreach(var m in c.materials){
             bool ok=m.have>=m.count;
             var req=new Req{TemplateId=m.tpl,BaseCount=m.count,IntCount=m.count};
@@ -154,13 +178,33 @@ internal sealed partial class Room {
             var row=Obj.Instantiate(ui._itemRequirementPanel,ui._itemContainer,false);
             n.Site.Items.Add(row);
             row.gameObject.SetActive(true);
-            Place(row.transform.Cast<RectTransform>(),left+i++*102,12,90,140);
             row.Show(ItemUiContext.Instance,home._inventoryController,req,EAreaType.Gym,false);
             var icon=row._itemIconViewFactory;
             icon.ShowInfo(true,true);
             icon.SetCounterText($"{m.have}/{m.count}");
             icon.FulfilledStatus=ok;
         }
+    }
+
+    private void ShowImprovements(NativeList n,Construction c){
+        var frame=n.Frame;
+        var prefab=frame._areaSubstrateSettings.Panels[EPanelType.Bonuses].Cast<BonusesPanel>();
+        var group=Obj.Instantiate(prefab._positiveBonusesPanel,frame._currentStageContainer,false);
+        group.gameObject.SetActive(true);
+        group._bonusesLabel.text=c.level==3?"当前加成":"建成后解锁";
+        for(int i=c.level==3?1:c.next;i<=(c.level==3?3:c.next);i++){
+            var row=Obj.Instantiate(group._bonusPanel,group._container,false);
+            row.gameObject.SetActive(true);
+            row._icon.sprite=PlantSprite();
+            row._icon.preserveAspect=true;
+            row._description.text=SiteName(i);
+            row._effect.text=i switch {1=>"土培 01A、01B",2=>"土培 02A、02B",_=>"水培 H1、H2 及种料繁育"};
+            row._hint=SiteReward(i);
+        }
+    }
+
+    private static void CloseConstruction(BuildView view){
+        foreach(var row in view.Items)if(row!=null)row.Close();
     }
 
     private void DrawConstruction(NativeList n){
@@ -170,20 +214,25 @@ internal sealed partial class Room {
         EnableButton(n.Fields,tier>0,!busy);
         EnableButton(n.Bench,tier==3,!busy);
         EnableButton(n.Level,false,false);
-        EnableButton(v.Confirm,true,!busy&&v.Ready);
+        if(v.Confirm!=null)EnableButton(v.Confirm,true,!busy&&v.Ready);
+        else EnableButton(n.Frame._nextLevelButton,tier>0,!busy);
+        DressPlantPanel(n.Frame._areaPanel);
+        string status=tier==3?"已达到最高等级":c.finish<0?"施工暂停":
+            c.areas.Any(a=>a.have<a.need)?"前置设施未满足":c.materials.Any(m=>m.have<0)?"正在清点物资…":
+            !v.Ready?"仓库材料不足":tier==0?"可以建造":"可以升级";
         if(v.Clock!=null){
             long remain=Math.Max(0,c.finish-c.now-(long)(Time.unscaledTime-observedSite));
-            string text=remain>0?$"剩余   {remain/3600:D2}:{remain/60%60:D2}:{remain%60:D2}":"正在验收";
+            float fraction=Mathf.Clamp01(1-(float)remain/c.seconds);
+            string text=remain>0?$"{remain/3600:D2}:{remain/60%60:D2}:{remain%60:D2}":"正在验收";
             if(v.Clock.text!=text)v.Clock.text=text;
+            status=remain==0?"正在验收":(tier==0?"建造中":"升级中")+$"   {Mathf.FloorToInt(100*fraction)}%";
+            if(v.Progress!=null){
+                v.Progress.gameObject.SetActive(true);
+                v.Progress.fillAmount=fraction;
+            }
         }
-        if(v.Status!=null){
-            string text=c.areas.Any(a=>a.have<a.need)?"请先完成前置设施":
-                c.materials.Any(m=>m.have<0)?"":!v.Ready?"仓库材料不足":"上交后消耗全部所列材料，施工期间无需供电。";
-            if(v.Status.text!=text)v.Status.text=text;
-        }
-        string note=Time.unscaledTime<tipUntil?notice:tier==3?"":c.finish>0?"施工中":tier==0?"尚未建造":$"当前等级   {tier:D2}";
+        string note=Time.unscaledTime<tipUntil?notice:status;
         if(n.Note.text!=note)n.Note.text=note;
-        DressPlantPanel(n.Frame._areaPanel);
     }
 
     private void StartBuilding(){
