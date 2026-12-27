@@ -1,0 +1,5 @@
+# Preserve release hashes across Windows and Linux checkouts.
+* -text
+*.rgba binary
+*.ghl binary
+*.ghp binary

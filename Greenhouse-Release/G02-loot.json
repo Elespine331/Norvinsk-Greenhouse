@@ -1,0 +1,7 @@
+{
+  "Enabled": true,
+  "RationCratePpm": 250,
+  "TechnicalCratePpm": 150,
+  "ToolboxPpm": 100,
+  "DuffleBagPpm": 25
+}

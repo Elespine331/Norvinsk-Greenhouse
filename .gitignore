@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/__pycache__/
+.vs/
+.idea/
+Greenhouse-Release/build/
+Greenhouse-Release/dist/
+LabControl/
+*.user
