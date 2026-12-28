@@ -29,7 +29,7 @@ internal sealed partial class Room {
         return mask;
     }
 
-    private static string PlotCaption(int slot)=>slot<0?"暂无空闲土格":"土培  "+BedNames[slot];
+    private static string PlotCaption(int slot)=>slot<0?Ui.Full:Ui.Plot(BedNames[slot]);
 
     private bool SetupPlots(NativeList n,Transform toolbar){
         if(benchPage||buildPage||n.Site!=null)return false;
@@ -57,7 +57,9 @@ internal sealed partial class Room {
                     for(int i=0;i<clicks.GetPersistentEventCount();i++)
                         if(clicks.GetPersistentTarget(i)!=box)throw new InvalidOperationException("External dropdown handler");
                     p.Popup=box._openPanel;
-                    Place(box.transform.Cast<RectTransform>(),296,2,145,40);
+                    // Keep the right edge fixed while clearing the longer English heading.
+                    int inset=Ui.Language=="en"?12:0;
+                    Place(box.transform.Cast<RectTransform>(),296+inset,2,145-inset,40);
                     box.gameObject.SetActive(true);
                     var labels=new Il2CppSystem.Collections.Generic.List<string>();
                     foreach(int slot in p.Slots)labels.Add(PlotCaption(slot));
@@ -65,6 +67,7 @@ internal sealed partial class Room {
                     if(box._values==null||box._values.Count!=p.Slots.Length)
                         throw new InvalidOperationException("Dropdown option count");
                     box.UpdateValue(Math.Max(0,Array.IndexOf(p.Slots,vacant)),false,playSound:false);
+                    Ui.Fit(box._currentValueText);
                     box.Interactable=false;
                     p.Changed=(System.Action<int>)(index=>{
                         if(p.Box==box&&!p.Fallback)ChoosePlot(n,p,index);

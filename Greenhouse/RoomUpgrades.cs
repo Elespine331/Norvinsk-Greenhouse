@@ -99,7 +99,7 @@ internal sealed partial class Room {
         Box("washback",new(x,1.446f,16.085f),new(1.31f,1.01f,.039f),inox);
         Box("upper intake",new(x,1.781f,16.058f),new(1.218f,.226f,.045f),dark);
         for(int i=0;i<8;i++){
-            Box("airfoil",new(x,1.685f+.027f*i,16.03f),new(1.206f,.008f,.041f),inox)
+            MountedBox("airfoil",new(x,1.685f+.027f*i,16.03f),new(1.206f,.008f,.041f),inox)
                 .localRotation=Quaternion.Euler(-26,0,0);
         }
         foreach(int s in new[]{-1,1}){

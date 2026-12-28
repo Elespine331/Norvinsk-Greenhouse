@@ -54,7 +54,7 @@ internal sealed partial class Room {
                 if(y>=1){
                     Box("wet bar",new(x,y-.062f,mid),new(.295f,.056f,2.35f),hydroWhite);
                     foreach(float a in new[]{-.091f,.091f}){
-                        lamps.Add(Box("wet strip",new(x+a,y-.099f,mid),new(.049f,.022f,2.291f),warm).GetComponent<MeshRenderer>());
+                        lamps.Add(MountedBox("wet strip",new(x+a,y-.099f,mid),new(.049f,.022f,2.291f),warm).GetComponent<MeshRenderer>());
                     }
                     foreach(float z in new[]{16.975f,19.285f})
                         Box("wet guard",new(x,y-.075f,z),new(.32f,.073f,.046f),hydroBlue);

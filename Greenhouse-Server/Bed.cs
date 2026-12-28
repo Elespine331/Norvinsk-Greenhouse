@@ -53,7 +53,7 @@ internal static partial class TomatoBed
     internal static HttpResponseUtil Http=null!;
     internal static EventOutputHolder Outputs=null!;
     internal static ItemEventRouterResponse Fail(MongoId sessionId,string reason) =>
-        Http.AppendErrorToOutput(Outputs.GetOutput(sessionId),reason,SPTarkov.Server.Core.Models.Enums.BackendErrorCodes.ItemsMissingFromStash);
+        Http.AppendErrorToOutput(Outputs.GetOutput(sessionId),UiErrors.Text(sessionId,reason),SPTarkov.Server.Core.Models.Enums.BackendErrorCodes.ItemsMissingFromStash);
     internal static string? CheckInputs(PmcData p, HideoutSingleProductionStartRequestData request) {
         var plan=Plan(request.RecipeId);
         if(plan==null || Area(p)?.Level is not >=1 || Lot(p,plan.Slot)!=null)
@@ -99,6 +99,7 @@ public sealed class BedRecipes(InventoryHelper inventory, HideoutTable table, Hi
         }
         Homestead.Inventory=inventory;
         TomatoBed.Ticks=ticks; TomatoBed.Http=http; TomatoBed.Outputs=events;
+        new UiErrors().Enable();
         new SowPatch().Enable();
         new ContinuousPatch().Enable();
         new HarvestPatch().Enable();
@@ -233,6 +234,7 @@ internal sealed class PackPatch : AbstractPatch {
 }
 
 public sealed class BedOrder : IRequestData {
+    [JsonPropertyName("uiLanguage")] public string? UiLanguage { get; set; }
     [JsonPropertyName("panel")] public bool Panel { get; set; }
     [JsonPropertyName("slot")] public int Slot { get; set; }
     [JsonPropertyName("action")] public string? Action { get; set; }
@@ -246,6 +248,7 @@ public sealed class BedRouter(JsonUtil json,ProfileHelper profiles) : StaticRout
     internal static string Read(PmcData? p,MongoId session,BedOrder? cmd) {
         if(p?.Hideout==null) return """{"result":"offline"}""";
         lock(TomatoBed.Gate){
+            UiErrors.Remember(session,cmd?.UiLanguage);
             var slot=cmd?.Slot??0;
             var lot=TomatoBed.Lot(p,slot);
             var action=cmd?.Action??"info";

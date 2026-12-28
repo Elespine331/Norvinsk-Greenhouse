@@ -55,15 +55,16 @@ internal sealed partial class Room {
         if(fittings.Count==0)return;
         int near=0,far=0;
         foreach(var (id,b) in fittings){
-            var a=b.Close.Mesh(this,"turned "+id.Bay+" fine");
             var c=b.Far.Mesh(this,"turned "+id.Bay+" distant");
+            var a=RenderBudget.Low?c:b.Close.Mesh(this,"turned "+id.Bay+" fine");
             var go=new GameObject("GH fittings "+id.Bay);
             go.transform.SetParent(id.Moving?door:AssemblyRoot,false);
             var mf=go.AddComponent<MeshFilter>();mf.sharedMesh=a;
             var r=go.AddComponent<MeshRenderer>();
             r.sharedMaterial=Master(ref tooling,"turned");r.shadowCastingMode=ShadowCastingMode.On;
             int t=b.Close.indices.Count/3,f=b.Far.indices.Count/3;
-            lods.Add(new(mf,a,c,t,f));near+=t;far+=f;
+            if(!RenderBudget.Low)lods.Add(new(mf,a,c,t,f));
+            near+=t;far+=f;
         }
         Info($"Tooling bays={fittings.Count} LOD0={near} LOD1={far}");
         fittings.Clear();
@@ -99,7 +100,7 @@ internal sealed partial class Room {
         // Vary spanner angle without changing the seating depth of the head.
         float angle=1.61f*p.X+3.16f*p.Z+2.18f*p.Y;
         if(style==0)angle=.38f*MathF.Sin(13*angle);
-        new Die(pair.Close,p,axis,angle,radius,true).Head(style);
+        if(!RenderBudget.Low)new Die(pair.Close,p,axis,angle,radius,true).Head(style);
         new Die(pair.Far,p,axis,angle,radius,false).Head(style);
     }
     private void Sleeve(Vector3 from,Vector3 to,float radius,int style=0,bool moving=false){
@@ -107,7 +108,7 @@ internal sealed partial class Room {
         V p=Vec(from),q=Vec(to)-p;
         float len=q.Length();
         if(len<.00005f || radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));
-        new Die(pair.Close,p,q/len,0,radius,true).Collar(len/radius,style);
+        if(!RenderBudget.Low)new Die(pair.Close,p,q/len,0,radius,true).Collar(len/radius,style);
         new Die(pair.Far,p,q/len,0,radius,false).Collar(len/radius,style);
     }
 

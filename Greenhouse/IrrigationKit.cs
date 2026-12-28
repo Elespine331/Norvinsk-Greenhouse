@@ -92,7 +92,7 @@ internal sealed partial class Room {
         // A cast pointer on the skirt is readable against the black knob.
         // Keep it clear of the printed minute numerals.
         float phi=(x<7?36:-22.5f),a=phi*MathF.PI/180;
-        Box("timer pointer",new(t-.022f*MathF.Sin(a),dy+.022f*MathF.Cos(a),15.736f),
+        MountedBox("timer pointer",new(t-.022f*MathF.Sin(a),dy+.022f*MathF.Cos(a),15.736f),
             new(.005f,.023f,.005f),edging).localRotation=Quaternion.Euler(0,0,phi);
         Fix(new(t,dy,15.735f),Vector3.back,.0068f,1);
 
@@ -192,7 +192,7 @@ internal sealed partial class Room {
         if(x>7)roll-=16;
         float r=roll*MathF.PI/180;
         var mark=-MathF.Sin(r)*V.UnitX+MathF.Cos(r)*new V(0,MathF.Cos(a),MathF.Sin(a));
-        Box("tap witness",Irr(c+n*.098f+mark*.019f),new(.0035f,.008f,.002f),tank)
+        MountedBox("tap witness",Irr(c+n*.098f+mark*.019f),new(.0035f,.008f,.002f),tank)
             .localRotation=Quaternion.Euler(angle,0,roll);
 
         // Compression collar and ferrule on a reinforced drop. Each hose

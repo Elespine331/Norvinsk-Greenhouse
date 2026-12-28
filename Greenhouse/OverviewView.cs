@@ -124,9 +124,10 @@ internal sealed partial class Room {
         var offers=construction?new List<Entry>():Offers();
         string key=construction?SiteKey(state.build):
             tier+(benchPage?"b":"p")+string.Join("/",offers.Select(o=>o.Recipe));
+        key=Ui.Language+key;
         if(menu==null||key!=menu.Key){
             CloseNative();
-            if(!construction&&offers.Count==0){BoardNotice("温室配方尚未加载，请确认两端版本一致");return;}
+            if(!construction&&offers.Count==0){BoardNotice(Ui.Recipes);return;}
             var page=menu=new NativeList{Key=key,Site=construction?new BuildView():null};
             foreach(var offer in offers)page.Offers.Add(offer.Recipe,offer);
             ShowNative(page);
@@ -181,10 +182,10 @@ internal sealed partial class Room {
         ShowStaticBadge(frame._areaPanel,PlantSprite(),tier);
         DressPlantPanel(frame._areaPanel);
         var toolbar=frame._areaPanel.transform;
-        n.Fields=NewButton(n,toolbar,296,2,145,40,"种植",()=>SwitchDesk(false));
-        n.Bench=NewButton(n,toolbar,448,2,135,40,"种料繁育",()=>SwitchDesk(true));
-        NewButton(n,toolbar,590,2,118,40,"营养部",ToKitchen);
-        n.Level=NewButton(n,toolbar,715,2,128,40,"升级",OpenConstruction);
+        n.Fields=NewButton(n,toolbar,296,2,145,40,Ui.Plant,()=>SwitchDesk(false));
+        n.Bench=NewButton(n,toolbar,448,2,135,40,Ui.Bench,()=>SwitchDesk(true));
+        NewButton(n,toolbar,590,2,118,40,Ui.Kitchen,ToKitchen);
+        n.Level=NewButton(n,toolbar,715,2,128,40,Ui.Upgrade,OpenConstruction);
         n.Note=Label(n,toolbar,395,43,520,32,16);
         if(n.Site!=null){ShowConstruction(n);return;}
         if(!benchPage&&SetupPlots(n,toolbar))EnableButton(n.Fields,false,false);
@@ -234,6 +235,7 @@ internal sealed partial class Room {
         label.gameObject.SetActive(true);
         Place(label.rectTransform,x,y,w,h);
         label.enableAutoSizing=false;label.fontSize=size;
+        Ui.Fit(label,h>=50||w>=500);
         label.alignment=TextAlignmentOptions.MidlineLeft;label.raycastTarget=false;label.text="";
         return label;
     }
@@ -242,7 +244,7 @@ internal sealed partial class Room {
         b.name="Greenhouse · "+caption;
         b.gameObject.SetActive(true);
         Place(b.transform.Cast<RectTransform>(),x,y,w,h);
-        b.SetRawText(caption,18);b.Interactable=true;
+        b.SetRawText(caption,18);FitButton(b);b.Interactable=true;
         Wire(n,b,action);
         return b;
     }
@@ -286,7 +288,7 @@ internal sealed partial class Room {
                 // Reserve the native action column for its widest (running timer) state.
                 item.Grade=Label(n,row.transform,648,6,104,54,16);
                 item.Grade.color=new Color(1,.84f,.51f,1);
-                item.Extra=NewButton(n,row.transform,-140,47,112,39,"留种",()=>ClickNative(item,false,true));
+                item.Extra=NewButton(n,row.transform,-140,47,112,39,Ui.Save,()=>ClickNative(item,false,true));
             }
             if(n.Lines.Count==1)Info("Native ProduceView size="+row.transform.Cast<RectTransform>().rect+
                 " start="+row._startButton.transform.Cast<RectTransform>().anchoredPosition);
@@ -350,8 +352,12 @@ internal sealed partial class Room {
         ShowBedView();
     }
     private bool MayTend(View b)=>b.batch>0&&!b.ready&&!b.tended&&b.elapsed*2>=b.total&&state.power;
+    private static void FitButton(DefaultUIButton b){
+        if(Ui.Language!="ch")
+            foreach(var label in b.GetComponentsInChildren<TextMeshProUGUI>(true))Ui.Fit(label);
+    }
     private static void SetCaption(DefaultUIButton b,string text){
-        if(b._text!=text)b.SetRawText(text,18);
+        if(b._text!=text){b.SetRawText(text,18);FitButton(b);}
     }
     private static void EnableButton(DefaultUIButton b,bool active,bool usable){
         if(b==null)return;
@@ -361,15 +367,15 @@ internal sealed partial class Room {
     private void DrawNative(NativeList n){
         bool busy=BoardBusy;
         var note=Time.unscaledTime<tipUntil?notice:
-            goldPreview!=null?(state.goldStock==0?"仓库没有 G-02，请撤下增效剂":"本茬加 1 包 G-02 · 用时减半 · 收成翻倍 · 至少 1 份精选"):
-            !state.power?"发电机已关闭":
-            benchPage?"每批用 1 份普通鲜品 · 土豆须用生土豆":
-            bedside!=null?"当前床位  "+BedNames[highlighted]+"    ·    Esc 返回":
-            tier<3?"温室 03 级开放水培和实验台":!state.hydro?"水培需要集水器或可用滤水器":"";
+            goldPreview!=null?(state.goldStock==0?Ui.GoldMissing:Ui.GoldPreview):
+            !state.power?Ui.PowerOff:
+            benchPage?Ui.BenchInfo:
+            bedside!=null?Ui.Current(BedNames[highlighted]):
+            tier<3?Ui.UnlockHydro:!state.hydro?Ui.HydroNeed:"";
         if(n.Note.text!=note)n.Note.text=note;
         if(benchPage)EnableButton(n.Fields,true,!busy);
         else DrawPlots(n,busy);
-        SetCaption(n.Level,tier==3?"设施详情":state.build.finish>0?"施工中  ›":"升级  ›");
+        SetCaption(n.Level,tier==3?Ui.Details:state.build.finish>0?Ui.InProgress:Ui.NextLevel);
         EnableButton(n.Level,true,bedside==null&&!busy);
         EnableButton(n.Bench,true,tier==3&&!busy&&!benchPage);
         DressPlantPanel(n.Frame._areaPanel);
@@ -404,10 +410,10 @@ internal sealed partial class Room {
                 bool option=!planted && o.Slot<4 && (o.Gold||state.goldStock>0);
                 bool show=option||ready||MayTend(b);
                 EnableButton(line.Extra,show,!busy);
-                if(show)SetCaption(line.Extra,option?(o.Gold?"撤下":"G-02"):ready?(confirm?"确认留种":"留种"):"照料");
+                if(show)SetCaption(line.Extra,option?(o.Gold?Ui.Remove:"G-02"):ready?(confirm?Ui.Confirm:Ui.Save):Ui.Tend);
                 string grade=o.Gold
-                    ? (!planted?"精选 1 份\n照料后 2 份":b.tended?"G-02\n精选 "+b.choice:"G-02\n精选 1")
-                    : planted && b.tended?"精选 "+b.choice:"";
+                    ? (!planted?Ui.GoldGrade:b.tended?"G-02\n"+Ui.Grade(b.choice):"G-02\n"+Ui.Grade(1))
+                    : planted && b.tended?Ui.Grade(b.choice):"";
                 if(line.Grade.text!=grade)line.Grade.text=grade;
             }
         }

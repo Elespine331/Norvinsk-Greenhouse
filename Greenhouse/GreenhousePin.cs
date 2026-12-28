@@ -96,7 +96,7 @@ internal sealed partial class Room {
     private void DressPlantPanel(AreaPanel panel){
         if(panel==null)return;
         var title=panel.AreaName;
-        if(title!=null && title.text!="温室")title.text="温室";
+        if(title!=null && title.text!=Ui.Name){title.text=Ui.Name;Ui.Fit(title);}
         var icon=panel.AreaIconCreated;
         if(icon==null)return;
         var image=icon._areaIconImage;

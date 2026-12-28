@@ -114,7 +114,7 @@ internal sealed partial class Room {
                 for(int j=0;j<4;j++){
                     float a=u-.1185f+.079f*j;
                     Box("rocker surround",new(a,2.097f,15.586f),new(.052f,.078f,.012f),dark);
-                    Box("sealed rocker",new(a,2.097f,15.578f),new(.039f,.062f,.016f),j==0?valve:blue)
+                    MountedBox("sealed rocker",new(a,2.097f,15.578f),new(.039f,.062f,.016f),j==0?valve:blue)
                         .localRotation=Quaternion.Euler(j<2?8:-8,0,0);
                     Tube(new(a,2.15f,15.591f),new(a,2.15f,15.581f),.008f,j==0?edging:metal,12);
                 }
@@ -137,7 +137,7 @@ internal sealed partial class Room {
         // Recessed work light. The room's relay controls both the visible
         // diffuser and one small white point shared by the entire bench.
         Box("light gasket",new(x,1.898f,15.799f),new(1.823f,.022f,.19f),satin);
-        lamps.Add(Box("clean bench light",new(x,1.886f,15.799f),new(1.749f,.014f,.137f),warm).GetComponent<MeshRenderer>());
+        lamps.Add(MountedBox("clean bench light",new(x,1.886f,15.799f),new(1.749f,.014f,.137f),warm).GetComponent<MeshRenderer>());
         Point("GH clean bench",new(x,1.645f,15.673f),.39f,1.64f,new(.91f,.963f,1f));
 
         MountBenchReferences(deck);

@@ -90,7 +90,7 @@ internal sealed partial class Room {
         for(int i=2;i<23;i++){
             if(i>=11 && i<=13 || i>=17 && i<=19)continue;
             float a=MathF.Tau*i/24;
-            Box("fin",new(2.461f,shaft+.116f*MathF.Cos(a),z+.116f*MathF.Sin(a)),new(.32f,.028f,.006f),enamel)
+            MountedBox("fin",new(2.461f,shaft+.116f*MathF.Cos(a),z+.116f*MathF.Sin(a)),new(.32f,.028f,.006f),enamel)
                 .localRotation=Quaternion.Euler(15*i,0,0);
         }
         // Recess the plate in the break between cooling fins. It sits on a
@@ -165,7 +165,7 @@ internal sealed partial class Room {
             Stamp("filter"+(i+1),new(x,1.026f,z),.18f,.1f,.0945f);
             for(int j=0;j<12;j++){
                 float a=MathF.Tau*j/12;
-                Box("wrench flat",new(x+.097f*MathF.Sin(a),1.284f,z+.097f*MathF.Cos(a)),new(.018f,.065f,.016f),bowl)
+                MountedBox("wrench flat",new(x+.097f*MathF.Sin(a),1.284f,z+.097f*MathF.Cos(a)),new(.018f,.065f,.016f),bowl)
                     .localRotation=Quaternion.Euler(0,30*j,0);
             }
             Tube(new(x,1.313f,z),new(x,1.348f,z),.107f,dark,36);

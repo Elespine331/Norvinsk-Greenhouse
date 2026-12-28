@@ -117,12 +117,14 @@
 
 ## 安装与存档
 
-适用 Windows 单人 SPT 5.0.0，EFT 1.3.5.1-48982。客户端和服务端已打包，无额外模组前置。物品支持中英俄三语，温室操作和提示目前以中文为主。
+适用 Windows 单人 SPT 5.0.0，EFT 1.3.5.1-48982。客户端和服务端已打包，无额外模组前置。温室操作、提示和物品支持中文、英语和俄语，跟随游戏语言自动切换。其他语言下温室文案回退英语。
+
+新版把预先生成的作物模型放进了安装包，下载体积有所增加。配置较低的电脑可以保留自动画质，或按[安装指南](../Greenhouse-Release/README.md)手动切到 Low。两套模型目录都要保留。
 
 1. 关闭游戏、启动器和服务端。把整个 `SPT_Runtime\user\profiles` 和模组配置备份到游戏目录外。
 2. 将安装 ZIP 解压到空目录。升级时先把旧温室的客户端、服务端和说明目录移出游戏，保留自定义配置。
 3. 将 `BepInEx`、`SPT_Runtime`、`NorvinskGreenhouse` 三个目录合并到含 `EscapeFromTarkov.exe` 的 SPT 根目录。两端必须同版。遇到覆盖提示先停下检查。
-4. 先启动服务端，看到 `[Norvinsk Greenhouse] Server 0.10.4 loaded` 后再启动游戏。可在 `BepInEx\LogOutput.log` 查找 `Greenhouse item icons loaded: 38`。
+4. 先启动服务端，看到 `[Norvinsk Greenhouse] Server 0.10.5 loaded` 后再启动游戏。可在 `BepInEx\LogOutput.log` 查找 `Greenhouse item icons loaded: 38`。
 
 **存档会记录温室物品和进度。** 卸载前停服，另存当前档，按 `NorvinskGreenhouse\README.md` 运行只读检查 `Tools\Check-Saves.ps1`。仍有引用时请保留模组，或整套恢复安装前的存档和对应模组。恢复备份会失去之后的进度。
 

@@ -1,10 +1,10 @@
-# Norvinsk Greenhouse 0.10.4 · A Place to Call Home
+# Norvinsk Greenhouse 0.10.5 · A Place to Call Home
 
 [中文说明](README.md) · Windows · SPT 5.0.0 single player · EFT 1.3.5.1-48982
 
 Build a greenhouse behind the Gym. Start with two soil beds and expand to four beds, two hydroponic racks and a propagation bench. Save seeds from nine crops, prepare seven dishes at the Nutrition Unit and trade your harvest through eight barters.
 
-**No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Item names and descriptions are available in Chinese, English and Russian. Greenhouse controls, messages and the optional offline tools are primarily in Chinese. Other builds, modified room files and multiplayer, including Fika, have not been tested.
+**No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Greenhouse controls, messages and item descriptions are available in Chinese, English and Russian. The interface follows the game language and falls back to English. The optional offline tools use Chinese. Other builds, modified room files and multiplayer, including Fika, have not been tested.
 
 ## Install
 
@@ -14,7 +14,7 @@ Build a greenhouse behind the Gym. Start with two soil beds and expand to four b
 
 | Folder relative to the SPT root | Contents |
 |---|---|
-| `BepInEx\plugins\NorvinskGreenhouse\` | NorvinskGreenhouse.dll, JRS-LICENSE.txt and 75 maps in Resources\Surfaces |
+| `BepInEx\plugins\NorvinskGreenhouse\` | NorvinskGreenhouse.dll, JRS-LICENSE.txt with 75 maps in Resources\Surfaces and 254 plant models plus 4 maps in Resources\Crops |
 | `SPT_Runtime\user\mods\Norvinsk-Harvest\` | Norvinsk.Harvest.dll and two JSON settings files |
 | `NorvinskGreenhouse\` | Both guides, licenses, Runtime.sha256 and the optional Tools folder |
 
@@ -36,7 +36,7 @@ If your system blocks the scripts, make your own backup and merge the three fold
 
 ## First launch
 
-Start the server and look for `[Norvinsk Greenhouse] Server 0.10.4 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.4 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
+Start the server and look for `[Norvinsk Greenhouse] Server 0.10.5 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.5 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
 
 Finish dismantling the Defective Wall, including the final completion step in the Hideout. The room must reach stage 6 even if the Gym is already available. Look for the sprout next to the Gym on the bottom bar. A new greenhouse starts at 00. Open the build or upgrade screen to check the exact materials and available quantities. Confirming the handover consumes everything shown, including tools.
 
@@ -71,6 +71,20 @@ Growing crops and using the propagation bench require power. Jaeger sells seed s
 | 施工中 · 设施详情 | Under construction · Facility details |
 
 ## Settings and compatibility
+
+### Client graphics
+
+After the first launch, close the game and edit `Graphics` under `[Performance]` in `BepInEx\config\com.elespine233.norvinskgreenhouse.cfg`. Restart the client to apply changes. This setting affects only the greenhouse mod.
+
+- `Auto` (default) selects Low if the client reports up to 4096 MB of video memory or up to 16384 MB of system memory. If neither value is available, it selects Full.
+- `Low` halves the width and height of 36 large surface maps, simplifies crop geometry and uses the existing lower-detail hardware models. Signs, icons, item previews and food in your hands keep their original resolution.
+- `Full` retains the original detail. Both presets spread loading across frames. Plants may appear one plot at a time when you enter the Hideout. Item models load on demand and expire from the cache after about 20 seconds of inactivity.
+
+The package contains prebuilt plant meshes. The client loads only the models needed for the current preset, plot and growth stage. In Low, diagonal soil plots can share a mesh for the same crop and stage. The last plot to stop using a mesh releases it. Keep both preset folders in `Resources\Crops` so you can switch presets without reinstalling.
+
+The uninstall tool leaves this graphics preference in place. To reset it, close the game and move the above `.cfg` file out of the config folder.
+
+### Server settings
 
 Edit the UTF-8 JSON files beside the server DLL while the server is stopped. Preserve field names and restart to apply changes.
 

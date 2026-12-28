@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Norvinsk Greenhouse 0.10.4. Offline verification and reversible first install.
+  Norvinsk Greenhouse 0.10.5. Offline verification and reversible first install.
   From an extracted folder use -Action Check or Install -SptRoot 'D:\SPT'.
   From the installed Tools folder use -Action Verify or Uninstall.
 #>
@@ -61,13 +61,13 @@ function Test-Files([string]$Root,[bool]$AllowSettings) {
             } else {Write-Warning "缺少 $relative，将使用内置默认值。"}
         } elseif (!(Test-Path -LiteralPath $f -PathType Leaf) -or (Get-FileHash -LiteralPath $f).Hash -ne $hash) { throw "缺少文件或内容不匹配 $relative" }
     }
-    if ($seen.Count -ne 80 -or !$seen.ContainsKey("$client\NorvinskGreenhouse.dll") -or !$seen.ContainsKey("$server\Norvinsk.Harvest.dll")) {throw '清单不完整。'}
+    if ($seen.Count -ne 338 -or !$seen.ContainsKey("$client\NorvinskGreenhouse.dll") -or !$seen.ContainsKey("$server\Norvinsk.Harvest.dll")) {throw '清单不完整。'}
     foreach($part in $parts) {
         foreach($f in Get-PlainFiles "$Root\$part") {
             if(!$seen.ContainsKey($f.FullName.Substring($Root.Length+1))) { throw "模组目录存在清单外文件，请人工确认 $($f.Name)" }
         }
     }
-    Write-Host "0.10.4 客户端、服务端、授权和贴图核对通过。"
+    Write-Host "0.10.5 客户端、服务端、授权、模型和贴图核对通过。"
 }
 function Copy-ExactTree([string]$From,[string]$To) {
     if(Test-Path -LiteralPath $To) {throw "目标已存在 $To"}

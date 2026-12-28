@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>NorvinskGreenhouse</AssemblyName>
-    <Version>0.10.4</Version>
+    <Version>0.10.5</Version>
     <Authors>Norvinsk Greenhouse</Authors>
     <Product>Norvinsk Greenhouse</Product>
     <DebugType>none</DebugType>

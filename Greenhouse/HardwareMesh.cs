@@ -37,8 +37,11 @@ internal sealed partial class Room {
         // Central faces, 12 bevels and 8 corner facets share exactly the same
         // boundary positions. Keep the projected grain vertical on upright parts.
         public void Bevel(Part part,float density,Room room){
-            var rot=part.Node.localRotation;
-            var q=new Q(rot.x,rot.y,rot.z,rot.w);
+            Q q=Q.Identity;
+            if(part.Node is not null){
+                var rot=part.Node.localRotation;
+                q=new Q(rot.x,rot.y,rot.z,rot.w);
+            }
             V center=Vec(part.Center), half=Vec(part.Size)*.5f;
             float limit=MathF.Min(half.X,MathF.Min(half.Y,half.Z));
             float r=MathF.Min(limit*.28f,part.Name switch{
@@ -94,11 +97,12 @@ internal sealed partial class Room {
             if(positions.Count<3)throw new InvalidDataException("Bad GH batch size "+name);
             var mesh=room.Own(new Mesh{name="GH "+name});
             if(positions.Count>=65535)mesh.indexFormat=IndexFormat.UInt32;
-            mesh.vertices=positions.ToArray();
-            mesh.normals=normals.ToArray();
-            mesh.tangents=tangents.ToArray();
-            mesh.uv=coords.ToArray();
-            mesh.SetTriangles((Il2CppStructArray<int>)indices.ToArray(),0,true);
+            mesh.vertices=RenderBudget.Native(positions);
+            mesh.normals=RenderBudget.Native(normals);
+            mesh.tangents=RenderBudget.Native(tangents);
+            mesh.uv=RenderBudget.Native(coords);
+            mesh.SetTriangles(RenderBudget.Native(indices),0,true);
+            mesh.UploadMeshData(true);
             return mesh;
         }
     }
@@ -167,7 +171,7 @@ internal sealed partial class Room {
                 "panel" or "future extension inset"=>.889f,
                 _=>ReferenceEquals(part.Surface,metal)?.76f:1f};
             Batch(part.Surface,part.Moving).Bevel(part,density,this);
-            if(!part.Solid)Obj.Destroy(part.Node.gameObject);
+            if(!part.Solid && part.Node is not null)Obj.Destroy(part.Node.gameObject);
         }
         int triangles=0;
         foreach(var (key,batch) in batches){

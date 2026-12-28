@@ -47,7 +47,7 @@ internal sealed partial class Room {
         goldPreview=null;revealRecipe=null;
         if(!Unlocked(highlighted))highlighted=focused=0;
         if(BoardOpen)ShowBedView();
-        if(complete)BuildHint($"温室 {tier:D2} 级已完工");
+        if(complete)BuildHint(Ui.Built(tier));
     }
     private void BuildHint(string message){
         Info("Construction | "+message);
@@ -61,12 +61,12 @@ internal sealed partial class Room {
         nextBedUpdate=nextUiUpdate=0;
     }
     private static string SiteName(int level)=>level switch {
-        1=>"土培床",2=>"灌溉系统",_=>"水培间与实验台"
+        1=>Ui.Beds,2=>Ui.Irrigation,_=>Ui.HydroBench
     };
     private static string SiteReward(int level)=>level switch {
-        1=>"打开温室大门，启用 01A、01B 两个土培格，可种植七种作物。",
-        2=>"接通 02 号土床的水路，增加 02A、02B，四格可同时种植。",
-        _=>"增加生菜和迷你黄瓜水培架，实验台可用九种普通鲜品繁育种料。"
+        1=>Ui.RewardOne,
+        2=>Ui.RewardTwo,
+        _=>Ui.RewardThree
     };
     // Use EFT's own stacking, label styles and requirement prefabs. The
     // greenhouse owns its construction order, so the view never calls
@@ -94,21 +94,23 @@ internal sealed partial class Room {
         var footer=frame._nextLevelButton;
         if(!atMax&&c.finish==0){
             v.Confirm=footer;
-            footer.SetRawText(c.level==0?"建造温室":$"升级至 {c.next:D2} 级",22);
+            footer.SetRawText(c.level==0?Ui.Build:Ui.UpgradeTo(c.next),22);
             Wire(n,footer,StartBuilding);
             EnableButton(footer,true,v.Ready);
         }else if(c.level>0){
-            footer.SetRawText($"返回 {c.level:D2} 级温室",18);
+            footer.SetRawText(Ui.BackTo(c.level),18);
             Wire(n,footer,()=>SwitchDesk(false));
             EnableButton(footer,true,true);
         }
 
+        if(footer.gameObject.activeSelf)FitButton(footer);
         var description=Obj.Instantiate(panels[EPanelType.Description].Cast<DescriptionPanel>(),parent,false);
         description.gameObject.SetActive(true);
-        description._descriptionLabel.text=atMax?"温室已全部建成。":c.finish<0?"温室施工记录异常，已暂停上交。请检查存档。":
-            building?"材料已上交，离线期间继续施工。"+(c.level>0?"原有床位照常使用。":""):
-            c.level==0?"把健身区后面的空房改成温室。施工期间无需供电。":
-            "升级期间原有床位照常使用，离线施工无需供电。";
+        description._descriptionLabel.text=atMax?Ui.Finished:c.finish<0?Ui.BadRecord:
+            building?Ui.BuildingOffline+(c.level>0?Ui.BedsAvailable:""):
+            c.level==0?Ui.BuildDesc:
+            Ui.UpgradeDesc;
+        Ui.Fit(description._descriptionLabel,true);
         if(!atMax&&c.finish==0)ShowRequirements(n,c);
         ShowImprovements(n,c);
         if(!atMax&&c.finish>=0){
@@ -117,10 +119,10 @@ internal sealed partial class Room {
             if(building){
                 v.Clock=time._constructTimeLabel;
                 foreach(var label in time.GetComponentsInChildren<TextMeshProUGUI>(true))
-                    if(label!=v.Clock&&!string.IsNullOrWhiteSpace(label.text))label.text="剩余时间";
+                    if(label!=v.Clock&&!string.IsNullOrWhiteSpace(label.text)){label.text=Ui.TimeRemaining;Ui.Fit(label);}
                 v.Progress=frame._areaPanel.AreaIconCreated?._constructingImage;
             }else{
-                time._constructTimeLabel.text=c.seconds%3600==0?$"{c.seconds/3600} 小时":TimeSpan.FromSeconds(c.seconds).ToString(@"hh\:mm\:ss");
+                time._constructTimeLabel.text=c.seconds%3600==0?Ui.Hours(c.seconds/3600):TimeSpan.FromSeconds(c.seconds).ToString(@"hh\:mm\:ss");
             }
         }
         LayoutRebuilder.ForceRebuildLayoutImmediate(parent);
@@ -130,9 +132,24 @@ internal sealed partial class Room {
     }
 
     private static string AreaTitle(int type)=>type switch {
-        22=>"易碎墙",23=>"健身区",4=>"发电机",8=>"营养部",
-        10=>"工作台",6=>"集水器",15=>"照明",7=>"医疗站",_=>"设施 "+type
+        22=>Ui.Wall,23=>Ui.Gym,4=>Ui.Generator,8=>Ui.Kitchen,
+        10=>Ui.Workbench,6=>Ui.WaterCollector,15=>Ui.Illumination,7=>Ui.Medstation,_=>Ui.Area(type)
     };
+
+    // The native horizontal group measures unwrapped TMP text before it
+    // positions the next badge. Reserve two lines and leave the check its
+    // own space even when four prerequisites share the row.
+    private static void TwoLineCaption(TextMeshProUGUI label,string title,string detail,float width){
+        label.text=title+"\n"+detail;
+        label.alignment=TextAlignmentOptions.MidlineLeft;
+        label.enableWordWrapping=false;
+        var layout=label.GetComponent<LayoutElement>()??label.gameObject.AddComponent<LayoutElement>();
+        layout.layoutPriority=2;
+        layout.preferredWidth=width;
+        layout.minHeight=layout.preferredHeight=48;
+        layout.flexibleWidth=0;
+        Ui.Fit(label);
+    }
 
     private void ShowRequirements(NativeList n,Construction c){
         var frame=n.Frame;
@@ -142,7 +159,8 @@ internal sealed partial class Room {
         ui._traderContainer.gameObject.SetActive(false);
         ui._skillContainer.gameObject.SetActive(false);
         ui._requirementsLabel.gameObject.SetActive(true);
-        ui._requirementsLabel.text=c.level==0?"建造要求":$"升级至 {c.next:D2} 级所需条件";
+        ui._requirementsLabel.text=c.level==0?Ui.Requirements:Ui.UpgradeNeeds(c.next);
+        Ui.Fit(ui._requirementsLabel);
         // Facility cards share an initially collapsed group with the trader
         // and skill requirements. Expand their ancestors on this clone only.
         for(Transform t=ui._areaContainer;t!=null&&t!=ui.transform;t=t.parent)
@@ -158,8 +176,8 @@ internal sealed partial class Room {
                 row._fulfilledStatus.gameObject.SetActive(true);
                 row._fulfilledStatus.Show(fulfilled);
             }
-            var level=f.type==22?(fulfilled?"已拆除":"待拆除"):$"{f.need} 级";
-            row.AreaName.text=$"{AreaTitle(f.type)}  {level}";
+            var level=f.type==22?(fulfilled?Ui.Removed:Ui.NotRemoved):Ui.Level(f.need);
+            TwoLineCaption(row.AreaName,AreaTitle(f.type),level,c.areas.Length==4?112:148);
             row.AreaName.color=fulfilled?row._fulfilledColor:row._failedColor;
             row.AreaName.gameObject.SetActive(true);
         }
@@ -191,14 +209,18 @@ internal sealed partial class Room {
         var prefab=frame._areaSubstrateSettings.Panels[EPanelType.Bonuses].Cast<BonusesPanel>();
         var group=Obj.Instantiate(prefab._positiveBonusesPanel,frame._currentStageContainer,false);
         group.gameObject.SetActive(true);
-        group._bonusesLabel.text=c.level==3?"当前加成":"建成后解锁";
+        group._bonusesLabel.text=c.level==3?Ui.Bonuses:Ui.Unlocks;
+        Ui.Fit(group._bonusesLabel);
         for(int i=c.level==3?1:c.next;i<=(c.level==3?3:c.next);i++){
             var row=Obj.Instantiate(group._bonusPanel,group._container,false);
             row.gameObject.SetActive(true);
             row._icon.sprite=PlantSprite();
             row._icon.preserveAspect=true;
-            row._description.text=SiteName(i);
-            row._effect.text=i switch {1=>"土培 01A、01B",2=>"土培 02A、02B",_=>"水培 H1、H2 及种料繁育"};
+            var effect=i switch {1=>Ui.SoilOne,2=>Ui.SoilTwo,_=>Ui.HydroTwo};
+            var tint=ColorUtility.ToHtmlStringRGB(row._effect.color);
+            row._effect.gameObject.SetActive(false);
+            row._description.richText=true;
+            TwoLineCaption(row._description,SiteName(i),$"<color=#{tint}>{effect}</color>",300);
             row._hint=SiteReward(i);
         }
     }
@@ -217,15 +239,15 @@ internal sealed partial class Room {
         if(v.Confirm!=null)EnableButton(v.Confirm,true,!busy&&v.Ready);
         else EnableButton(n.Frame._nextLevelButton,tier>0,!busy);
         DressPlantPanel(n.Frame._areaPanel);
-        string status=tier==3?"已达到最高等级":c.finish<0?"施工暂停":
-            c.areas.Any(a=>a.have<a.need)?"前置设施未满足":c.materials.Any(m=>m.have<0)?"正在清点物资…":
-            !v.Ready?"仓库材料不足":tier==0?"可以建造":"可以升级";
+        string status=tier==3?Ui.MaxLevel:c.finish<0?Ui.Paused:
+            c.areas.Any(a=>a.have<a.need)?Ui.AreasNeeded:c.materials.Any(m=>m.have<0)?Ui.Checking:
+            !v.Ready?Ui.NoMaterials:tier==0?Ui.CanBuild:Ui.CanUpgrade;
         if(v.Clock!=null){
             long remain=Math.Max(0,c.finish-c.now-(long)(Time.unscaledTime-observedSite));
             float fraction=Mathf.Clamp01(1-(float)remain/c.seconds);
-            string text=remain>0?$"{remain/3600:D2}:{remain/60%60:D2}:{remain%60:D2}":"正在验收";
+            string text=remain>0?$"{remain/3600:D2}:{remain/60%60:D2}:{remain%60:D2}":Ui.Finalizing;
             if(v.Clock.text!=text)v.Clock.text=text;
-            status=remain==0?"正在验收":(tier==0?"建造中":"升级中")+$"   {Mathf.FloorToInt(100*fraction)}%";
+            status=remain==0?Ui.Finalizing:(tier==0?Ui.Constructing:Ui.Upgrading)+$"   {Mathf.FloorToInt(100*fraction)}%";
             if(v.Progress!=null){
                 v.Progress.gameObject.SetActive(true);
                 v.Progress.fillAmount=fraction;
@@ -240,9 +262,9 @@ internal sealed partial class Room {
         if(!BoardOpen||BoardBusy||menu?.Site?.Ready!=true||c.level>=3||c.finish!=0||
             c.areas.Any(a=>a.have<a.need)||c.materials.Any(m=>m.have<m.count))return;
         if(!FindGarden()||!garden.Schemes.ContainsKey(c.recipe)){
-            BuildHint("请确认健身区已建成并重新进入藏身处");return;
+            BuildHint(Ui.CheckGym);return;
         }
-        if(home.IsClientBusy){BuildHint("仓库正在结算，请稍后");return;}
+        if(home.IsClientBusy){BuildHint(Ui.Busy);return;}
         var plan=garden.Schemes[c.recipe].Cast<ProductionScheme>();
         home.RecalculatePlayerItems();
         var need=c.materials.ToDictionary(m=>m.tpl,m=>m.count);
@@ -251,10 +273,10 @@ internal sealed partial class Room {
             if(it==null){r.TryCast<AreaRequirement>()?.Test(home._areaDataIndex);continue;}
             it.Test(home.AllStashItems);
             if(!it.Fulfilled||!need.Remove(it.TemplateId.ToString(),out var count)||it.IntCount!=count){
-                BuildHint("物资已变化，请核对仓库");nextBedUpdate=0;return;
+                BuildHint(Ui.StockChanged);nextBedUpdate=0;return;
             }
         }
-        if(need.Count!=0){BuildHint("建造清单不一致，请确认两端温室版本相同");return;}
+        if(need.Count!=0){BuildHint(Ui.Mismatch);return;}
         // Native selection + inventory move. Homestead.Start owns all checks and
         // the clock. No fake item in storage and no client production countdown.
         StartOrder(plan,"build",true);

@@ -14,12 +14,13 @@ namespace Norvinsk.Harvest;
 internal static class KitchenGuard
 {
     internal static string? Validate(PmcData pmc, HideoutSingleProductionStartRequestData request,
-        KitchenPlan plan, out bool substitution)
+        KitchenPlan plan, out bool substitution, MongoId session = default)
     {
         substitution = false;
         if (plan.Retired) return "精选食材已并入常规料理，请使用同名常规配方";
         if (pmc.Hideout?.Areas?.Any(x => x.Type == plan.Area && x.Level >= plan.Level) != true)
-            return plan.Bench ? "实验台尚未开放" : $"营养部需要达到 {plan.Level} 级";
+            return plan.Bench ? "实验台尚未开放" :
+                string.Format(UiErrors.Text(session, "营养部需要达到 {0} 级"), plan.Level);
         if (plan.Bench && Homestead.Level(pmc)<3)return "温室三级开放种料繁育";
         if (plan.Bench && Propagation.Occupied(pmc))
             return "实验台正在繁育，请先领取种料";
@@ -91,7 +92,7 @@ internal sealed class KitchenStartPatch : AbstractPatch
         __state = false;
         if (KitchenRecipes.Get(__1.RecipeId) is not { } plan) return true;
         Monitor.Enter(TomatoBed.Gate, ref __state);
-        string? issue = KitchenGuard.Validate(__0, __1, plan, out bool substitution);
+        string? issue = KitchenGuard.Validate(__0, __1, plan, out bool substitution, __2);
         if (issue == null)
         {
             // Settle the previous interval before SPT inserts the new timed craft.

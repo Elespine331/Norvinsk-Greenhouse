@@ -13,18 +13,16 @@ internal static class TomatoPack {
     private const string Regular="676700000000000000000072", Choice="676700000000000000000073";
     internal sealed class Display {
         public GameObject Model, Child;
-        public Mesh Mesh;
-        public Material Skin;
-        public Texture2D Atlas;
+        public ModelAssets Assets;
+        public Material Skin=>Assets?.Skin;
         public PackArt.Preview Pack;
         public string Code;
         public int Frame;
         public void Release(){
             if(Pack!=null)Pack.Release();
             else if(Child!=null){Child.SetActive(false);Obj.Destroy(Child);}
-            if(Mesh!=null)Obj.Destroy(Mesh);
-            if(Skin!=null)Obj.Destroy(Skin);
-            if(Atlas!=null)Obj.Destroy(Atlas);
+            Child=null;
+            ModelAssets.Return(ref Assets);
         }
     }
     private static readonly Dictionary<int,Display> live=new();
@@ -36,9 +34,15 @@ internal static class TomatoPack {
         if(pending==note)return;
         pending=note;Plugin.Trace("Tomato inspect waiting: "+note);
     }
+    internal static void Clear(){
+        foreach(var instance in live.Values)instance.Release();
+        live.Clear();
+        ModelAssets.Clear();
+    }
     internal static void Poll(){
         PackArt.Install();
         if(Time.unscaledTime<next)return;
+        ModelAssets.Prune(Time.unscaledTime);
         next=Time.unscaledTime+(live.Count==0?.31f:.095f);
         // In first person outside all inventory views there is nothing to decorate.
         if(live.Count==0 && Cursor.lockState==CursorLockMode.Locked)return;
@@ -75,7 +79,8 @@ internal static class TomatoPack {
             if(!warned){Plugin.Journal.LogWarning("Tomato inspect deferred: "+ex);warned=true;}
             next=Time.unscaledTime+2;
         }finally{
-            if(live.Count>0)foreach(var pair in live.ToArray())if(pair.Value.Frame!=frame){
+            // .NET permits removing the current dictionary entry during iteration.
+            foreach(var pair in live)if(pair.Value.Frame!=frame){
                 pair.Value.Release();live.Remove(pair.Key);
             }
         }
@@ -193,16 +198,24 @@ internal static class TomatoPack {
         d.Child.transform.SetParent(t,false);
         d.Child.transform.localPosition=centerPoint;
 
+        bool grade=d.Code==Choice;
+        d.Assets=ModelAssets.Take(new(grade?3:2,held,new V(w,h,rim),default,default));
+        if(d.Assets.Mesh==null)BuildTray(d.Assets,grade,w,h,rim,shader,held);
+        d.Child.AddComponent<MeshFilter>().sharedMesh=d.Assets.Mesh;
+        var renderer=d.Child.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial=d.Skin;
+        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+    private static void BuildTray(ModelAssets d,bool grade,float w,float h,float rim,Shader shader,bool held){
         // The inspection rig has a much harder key than the room. Let a small live
         // diffuse term respond to rotation, with soft cavity light baked into each
         // fruit chart. The same material covers the inset, stems and fruit.
-        bool grade=d.Code==Choice;
         var fruit=Pack(grade,h);
         var random=new System.Random(grade?787:179);
         float J()=>random.NextSingle()-.5f;
         var pixels=new Color32[256*256];
         static byte Byte(float v)=>(byte)Math.Clamp((int)Round(v),0,255);
-        static Color32 Pixel(V v)=>new(Byte(v.X),Byte(v.Y),Byte(v.Z),255);
+        static Color32 Pixel(V v)=>new(){r=Byte(v.X),g=Byte(v.Y),b=Byte(v.Z),a=255};
         // Last row of the atlas contains a matte, wrinkled liner in the interstices
         // and a small ramp for the green sepals. No additional texture files.
         for(int py=224;py<256;py++)for(int px=0;px<256;px++){
@@ -212,12 +225,13 @@ internal static class TomatoPack {
             pixels[px+py*256]=Pixel(color+new V(grain));
         }
         d.Mesh=new Mesh(){name="GH cherry tray"};
-        var verts=new List<Vector3>();var uv=new List<Vector2>();var faces=new List<int>();
-        var normals=new List<Vector3>();
+        int capacity=fruit.Count*800;
+        var verts=new List<Vector3>(capacity);var uv=new List<Vector2>(capacity);
+        var faces=new List<int>(capacity*6);var normals=new List<Vector3>(capacity);
         int Add(V p,V n,float u,float v){
-            verts.Add(new Vector3(p.X,p.Z,-p.Y)*w);
-            normals.Add(new Vector3(n.X,n.Z,-n.Y));
-            uv.Add(new Vector2(u,v));return verts.Count-1;
+            verts.Add(new(){x=p.X*w,y=p.Z*w,z=-p.Y*w});
+            normals.Add(new(){x=n.X,y=n.Z,z=-n.Y});
+            uv.Add(new(){x=u,y=v});return verts.Count-1;
         }
         int Green(V p,V n,float tint)=>Add(p,n,.76f+.22f*tint,.944f);
         void Tri(int a,int b,int c){faces.Add(a);faces.Add(b);faces.Add(c);}
@@ -380,11 +394,8 @@ internal static class TomatoPack {
             d.Skin.SetVector("_EmissionColor",new Vector4(.376f,.376f,.376f,1));
             d.Skin.EnableKeyword("_EMISSION");
         }
-        d.Mesh.vertices=verts.ToArray();d.Mesh.uv=uv.ToArray();d.Mesh.normals=normals.ToArray();
-        d.Mesh.SetTriangles((Il2CppStructArray<int>)faces.ToArray(),0,true);
-        d.Child.AddComponent<MeshFilter>().sharedMesh=d.Mesh;
-        var renderer=d.Child.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial=d.Skin;
-        renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        d.Mesh.vertices=RenderBudget.Native(verts);d.Mesh.uv=RenderBudget.Native(uv);d.Mesh.normals=RenderBudget.Native(normals);
+        d.Mesh.SetTriangles(RenderBudget.Native(faces),0,true);
+        d.Complete(verts.Count,faces.Count);
     }
 }

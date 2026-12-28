@@ -15,7 +15,14 @@ internal sealed partial class Room {
         if(!luminous)Surface(mat,id);
         return mat;
     }
-    Transform Box(string name, Vector3 center,Vector3 size,Material mat,bool collision=false,Transform parent=null){
+    // Pure decoration can be beveled directly in the batch. Only emit a
+    // temporary Transform if the caller actually rotates it before baking.
+    private void Box(string name,Vector3 center,Vector3 size,Material mat,bool collision=false,Transform parent=null){
+        if(collision||ReferenceEquals(mat,warm)||name=="pilot")
+            MountedBox(name,center,size,mat,collision,parent);
+        else parts.Add(new(null,center,size,mat,parent!=null,false,name));
+    }
+    private Transform MountedBox(string name,Vector3 center,Vector3 size,Material mat,bool collision=false,Transform parent=null){
         bool emissive=ReferenceEquals(mat,warm)||name=="pilot";
         var obj=emissive?GameObject.CreatePrimitive(PrimitiveType.Cube):new GameObject("GH part");
         obj.name="GH "+name;
@@ -100,7 +107,7 @@ internal sealed partial class Room {
             foreach(float dx in new[]{-.49f,.49f})
                 Box("lamp standoff",new(x+dx,3.093f,14.44f),new(.085f,.056f,.146f),trim);
             Box("ceiling strip",new(x,3.014f,14.44f),new(1.35f,.12f,.29f),metal);
-            lamps.Add(Box("diffuser",new(x,2.94f,14.44f),new(1.26f,.031f,.218f),warm).GetComponent<MeshRenderer>());
+            lamps.Add(MountedBox("diffuser",new(x,2.94f,14.44f),new(1.26f,.031f,.218f),warm).GetComponent<MeshRenderer>());
             Point("GH luminaire",new(x,2.39f,14.515f),1.69f,4.80f,new(1f,.922f,.793f));
             if(i==2)eastAisle=lights[^1];
         }

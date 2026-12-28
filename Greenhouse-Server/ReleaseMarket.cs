@@ -67,8 +67,8 @@ internal static class ReleaseMarket
         if (!Enabled) return;
 
         TemplateSync.Refresh = () => RestoreFlags(templates);
-        PlayerPurchase.Reject = output => http.AppendErrorToOutput(output,
-            "此物品禁止在跳蚤市场交易。", BackendErrorCodes.UnknownRagfairError);
+        PlayerPurchase.Reject = (session, output) => http.AppendErrorToOutput(output,
+            UiErrors.Text(session, "此物品禁止在跳蚤市场交易。"), BackendErrorCodes.UnknownRagfairError);
         new TemplateSync().Enable();
         new ScheduledSales().Enable();
         new PlayerPurchase().Enable();
@@ -124,13 +124,13 @@ internal static class ReleaseMarket
 
     private sealed class PlayerPurchase : AbstractPatch
     {
-        internal static Action<ItemEventRouterResponse> Reject = null!;
+        internal static Action<MongoId, ItemEventRouterResponse> Reject = null!;
         protected override MethodBase GetTargetMethod() =>
             typeof(TradeController).GetMethod("BuyPmcItemFromRagfair", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        [PatchPrefix] internal static bool Before(RagfairOffer __2, ItemEventRouterResponse __4)
+        [PatchPrefix] internal static bool Before(MongoId __0, RagfairOffer __2, ItemEventRouterResponse __4)
         {
             if (!Matches(__2)) return true;
-            Reject(__4);
+            Reject(__0, __4);
             return false;
         }
     }

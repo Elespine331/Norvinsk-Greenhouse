@@ -59,6 +59,6 @@ public sealed class FarmFleaGuard(TemplateTable templates, HttpResponseUtil http
     }
 
     private ItemEventRouterResponse Error(MongoId session) =>
-        http.AppendErrorToOutput(events.GetOutput(session), "此物品禁止在跳蚤市场交易。",
+        http.AppendErrorToOutput(events.GetOutput(session), UiErrors.Text(session, "此物品禁止在跳蚤市场交易。"),
             BackendErrorCodes.UnknownRagfairError);
 }

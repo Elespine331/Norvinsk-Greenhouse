@@ -1,10 +1,10 @@
-# 诺文斯克温室 · Norvinsk Greenhouse 0.10.4「安家」
+# 诺文斯克温室 · Norvinsk Greenhouse 0.10.5「安家」
 
 [English](README-en.md) · Windows 单人 SPT 5.0.0 · EFT 1.3.5.1-48982
 
 在健身区后面建一间温室。从两格土床开始，最后可以同时经营四格土床、两组水培架和一座繁育实验台。九种作物可留种，营养部能做七道家常菜，八条物物交换把收成换成下一场战局的补给。
 
-**无需第三方前置模组。** 使用 SPT 自带组件，保留原存档依赖的其他模组。适用于 Windows 单人 SPT 5.0.0 和 EFT 1.3.5.1-48982。尚未验证其他版本、联机或改造过的藏身处。物品支持中文、英文和俄文，温室操作提示以中文为主。
+**无需第三方前置模组。** 使用 SPT 自带组件，保留原存档依赖的其他模组。适用于 Windows 单人 SPT 5.0.0 和 EFT 1.3.5.1-48982。尚未验证其他版本、联机或改造过的藏身处。温室界面、操作提示和物品支持中文、英文和俄文。界面跟随游戏语言，其他语言回退英文。
 
 ## 首次安装
 
@@ -14,7 +14,7 @@
 
 | 包内相对位置 | 内容 |
 |---|---|
-| `BepInEx\plugins\NorvinskGreenhouse\` | NorvinskGreenhouse.dll、JRS-LICENSE.txt、Resources\Surfaces 下的 75 张贴图 |
+| `BepInEx\plugins\NorvinskGreenhouse\` | NorvinskGreenhouse.dll、JRS-LICENSE.txt、Resources\Surfaces 下的 75 张贴图、Resources\Crops 下的 254 个植株模型和 4 张贴图 |
 | `SPT_Runtime\user\mods\Norvinsk-Harvest\` | Norvinsk.Harvest.dll 和两份 JSON 设置 |
 | `NorvinskGreenhouse\` | 中英文说明、授权文件、Runtime.sha256 运行文件清单和可选工具 |
 
@@ -36,7 +36,7 @@ Check 只读核对版本、双端文件和已知冲突。Install 仅用于全新
 
 ## 启动与建造
 
-先运行本套 SPT 的服务端，等到启动完成，再用同一套启动器进游戏。服务端应有 `[Norvinsk Greenhouse] Server 0.10.4 loaded`。客户端 `BepInEx\LogOutput.log` 应有 `Norvinsk Greenhouse 0.10.4 | EFT 48982` 和 `Greenhouse item icons loaded: 38`。只看到一端的加载信息时请退出，先补齐安装。
+先运行本套 SPT 的服务端，等到启动完成，再用同一套启动器进游戏。服务端应有 `[Norvinsk Greenhouse] Server 0.10.5 loaded`。客户端 `BepInEx\LogOutput.log` 应有 `Norvinsk Greenhouse 0.10.5 | EFT 48982` 和 `Greenhouse item icons loaded: 38`。只看到一端的加载信息时请退出，先补齐安装。
 
 **看不到芽苗图标时先查易碎墙。** 在藏身处完成原版拆墙并验收最后阶段，房间达到第 6 阶段后，查看健身区旁的「温室」入口。已建健身区仍可能有待验收的拆墙工程。新温室从 00 级开始。点图标或底栏进入，点「建造」或「升级」查看库存和需求，在原版上交窗口确认。确认后工具也会消耗。
 
@@ -65,6 +65,20 @@ Check 只读核对版本、双端文件和已知冲突。Install 仅用于全新
 **诺文斯克红菜汤**在 3 级营养部制作。甜菜、卷心菜、莳萝和小罐炖牛肉各一份，基础用时 40 分钟，每锅 3 份。
 
 ## 设置与兼容性
+
+### 客户端画质
+
+首次启动后，在 `BepInEx\config\com.elespine233.norvinskgreenhouse.cfg` 的 `[Performance]` 下调整 `Graphics`。关闭游戏后编辑，重新启动客户端生效。只影响本模组。
+
+- `Auto`（默认）在识别到显存不超过 4096 MB 或内存不超过 16384 MB 时使用低配档。两个数值都未知时使用完整档。
+- `Low` 将 36 张大尺寸表面贴图的宽高各减半，简化作物曲面，使用已有的低细节紧固件模型。标牌、物品图标、食物预览和手持食物保留原清晰度。
+- `Full` 保留原始细节。两档都会分帧加载，进入藏身处时作物可能依次出现。物品模型按需加载，闲置缓存约 20 秒后清理。
+
+植株模型在打包时生成。进入温室时，客户端只读取当前画质、床位和生长阶段需要的模型。同种作物处于相同阶段时，低配档的对角土床可共享模型，最后一个床位用完就释放。请保留 `Resources\Crops` 下的两套画质文件，切换档位时不需要重装。
+
+卸载工具会保留此画质配置。若要清除偏好，可在退出游戏后单独移走上述 `.cfg` 文件。
+
+### 服务端选项
 
 配置位于服务端 DLL 旁。停服后修改，保存为 UTF-8 JSON，重启生效。保留字段名和大小写。
 

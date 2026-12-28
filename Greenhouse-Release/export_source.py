@@ -24,7 +24,13 @@ def ship(src, name=None):
     shutil.copyfile(path, out)
     assert hashlib.sha256(out.read_bytes()).digest() == hashlib.sha256(path.read_bytes()).digest()
 
-# Only the two SDK projects, their compile inputs, build scripts and runtime assets.
+# Both plugins, the offline baker and their build inputs. Generated models
+# are reproduced locally from source. Optional edited models travel with it.
+ship('Greenhouse-Baker/Baker.csproj')
+for f in sorted((root/'Greenhouse-Baker').glob('*.cs')):
+    ship(f.relative_to(root))
+for f in sorted((root/'Greenhouse-Baker/Overrides').glob('*/*.glb')):
+    ship(f.relative_to(root))
 for name in ('Greenhouse/Greenhouse.csproj', 'Greenhouse-Server/Harvest.csproj'):
     ship(name)
     tree = ElementTree.parse(root/name)
@@ -50,10 +56,10 @@ for src in sources:
     ship(src.relative_to(root), 'Greenhouse-Release/Surfaces/' + src.name)
 
 (dest / '.gitignore').write_text('**/bin/\n**/obj/\n**/__pycache__/\n.vs/\n.idea/\nGreenhouse-Release/build/\nGreenhouse-Release/dist/\nLabControl/\n*.user\n', encoding='ascii', newline='\n')
-(dest / '.gitattributes').write_text('# Preserve release hashes across Windows and Linux checkouts.\n* -text\n*.rgba binary\n*.ghl binary\n*.ghp binary\n', encoding='ascii', newline='\n')
+(dest / '.gitattributes').write_text('# Preserve release hashes across Windows and Linux checkouts.\n* -text\n*.rgba binary\n*.ghl binary\n*.ghp binary\n*.glb binary\n', encoding='ascii', newline='\n')
 paths = [p for p in dest.rglob('*') if p.is_file()]
 for path in paths:
-    if path.suffix not in ('.ghp','.ghl','.rgba'):
+    if path.suffix not in ('.ghp','.ghl','.rgba','.glb'):
         content=path.read_text(encoding='utf-8-sig')
         assert str(root) not in content and str(Path.home()) not in content, path
 print('Exported',len(paths),'source and resource files to',dest)

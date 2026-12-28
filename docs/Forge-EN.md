@@ -122,12 +122,14 @@ Sell your surplus to a trader or list it on the flea. Players supply the greenho
 
 ## Installation and saves
 
-Windows, single-player SPT 5.0.0, EFT 1.3.5.1-48982. Both components are included. No other mods required. **Most greenhouse controls and messages are in Chinese.** Item names and descriptions are available in English, Russian and Chinese. The bundled English guide includes a control glossary.
+Windows, single-player SPT 5.0.0, EFT 1.3.5.1-48982. Both components are included. No other mods required. The greenhouse follows your game language. Its controls, messages and items are available in English, Russian and Chinese. Other languages use English for greenhouse text.
+
+The download is larger because it includes prebuilt crop models. On lower-end PCs, leave graphics on `Auto` or [select Low in the client configuration](../Greenhouse-Release/README-en.md#client-graphics). Keep both model folders installed.
 
 1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder and your settings outside SPT.
 2. Extract the release ZIP into an empty folder. If updating, move the previous greenhouse client, server and guide folders out of SPT first. Save your custom settings.
 3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Keep both halves on the same version. Stop and check if prompted to overwrite files.
-4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.4 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 38`.
+4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.5 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 38`.
 
 **This mod stores items and progress in your profile.** Before removal, stop the server, back up current progress and follow `NorvinskGreenhouse\README-en.md` to run the read-only `Tools\Check-Saves.ps1`. If references remain, keep the mod installed or restore a complete pre-install backup with its matching mods. Restoring a backup rolls back all later progress.
 

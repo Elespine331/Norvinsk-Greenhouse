@@ -35,11 +35,12 @@ internal sealed partial class Room {
         }
         internal void Attach(Room room,float x,string name,Material material){
             var mesh=room.Own(new Mesh{name="GH "+name});
-            mesh.vertices=positions.ToArray();
-            mesh.uv=uv.ToArray();
-            mesh.normals=normals.ToArray();
-            mesh.tangents=tangents.ToArray();
-            mesh.SetTriangles((Il2CppStructArray<int>)indices.ToArray(),0,true);
+            mesh.vertices=RenderBudget.Native(positions);
+            mesh.uv=RenderBudget.Native(uv);
+            mesh.normals=RenderBudget.Native(normals);
+            mesh.tangents=RenderBudget.Native(tangents);
+            mesh.SetTriangles(RenderBudget.Native(indices),0,true);
+            mesh.UploadMeshData(true);
             var go=new GameObject(mesh.name);
             go.transform.SetParent(room.root.transform,false);
             go.transform.localPosition=new(x,0,15.6f);

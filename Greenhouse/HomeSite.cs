@@ -121,7 +121,7 @@ internal sealed partial class Room {
     private void TrySiteCrop(bool seeds,bool change=false){
         int slot=TargetCrop();
         if(slot>=0 && !SiteSlotOpen(slot)){
-            SiteNotice(tier==0?"请在藏身处总览建设温室。":slot<4?"温室二级启用 02 号土床。":"温室三级启用水培间。");
+            SiteNotice(tier==0?Ui.BuildFirst:slot<4?Ui.BedTwo:Ui.HydroLevel);
             return;
         }
         TryCropStep(seeds,change);

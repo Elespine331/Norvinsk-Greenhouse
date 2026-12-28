@@ -16,6 +16,18 @@ internal sealed partial class Room {
     private int bedMask,bedFocus=-1,bedPressed=-1,bedEpoch;
     private float bedRetryAt;
 
+    internal void RefreshLanguage(){
+        tipUntil=0;
+        nextUiUpdate=railCheckAt=refreshPinAt=0;
+        HideBedAction();
+        for(int i=0;i<bedPoints.Length;i++){
+            if(bedPoints[i] is not { } point)continue;
+            var action=point.Menu.Actions[0];
+            action.Name=Ui.Open;
+            action.TargetName=i<4?Ui.SoilPlot(BedNames[i]):Ui.HydroTray(BedNames[i]);
+        }
+    }
+
     private void BindBedActions(){
         ReleaseBedActions();
         int interact=LayerMask.NameToLayer("Interactive");
@@ -43,8 +55,8 @@ internal sealed partial class Room {
                 var source=go.AddComponent<InteractableObject>();
                 var menu=new AvailableInteractionState();
                 var action=new InteractionAction{
-                    Name="打开种植区",
-                    TargetName=(soil?"土培格 ":"水培箱 ")+BedNames[slot],
+                    Name=Ui.Open,
+                    TargetName=soil?Ui.SoilPlot(BedNames[slot]):Ui.HydroTray(BedNames[slot]),
                     Action=(System.Action)(()=>{
                         // The engine may still be dispatching input. Recheck the
                         // target in Frame before changing view or opening a panel.

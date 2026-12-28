@@ -27,7 +27,7 @@ internal sealed partial class Room {
     }
     private void SwitchDesk(bool bench){
         if(!BoardOpen||BoardBusy)return;
-        if(bench && tier!=3){BoardNotice("温室三级开放实验台");return;}
+        if(bench && tier!=3){BoardNotice(Ui.BenchLevel);return;}
         buildPage=false;
         nextUiUpdate=0;
         tipUntil=0;askSeed=null;confirm=null;
@@ -49,14 +49,14 @@ internal sealed partial class Room {
         var current=state.bench[seen.crop];
         if(state.result!="ok"||current.crop!=seen.crop||current.recipe!=seen.recipe||
            seen.started!=current.started||seen.ready!=current.ready){
-            BoardNotice("实验台状态已变化，请重新选择");return;
+            BoardNotice(Ui.BenchChanged);return;
         }
-        if(!FindGarden()){BenchHint("繁育配方尚未加载，请确认两端温室版本一致");return;}
-        if(home.IsClientBusy){BenchHint("仓库正在结算，请稍候");return;}
+        if(!FindGarden()){BenchHint(Ui.BenchLoad);return;}
+        if(home.IsClientBusy){BenchHint(Ui.BenchBusy);return;}
         benchTarget=seen.crop;
         if(current.ready){
             if(garden.CompleteItemsStorage.GetItemsCount(current.recipe)<1){
-                BoardNotice("种料正在分装，请稍后领取");return;
+                BoardNotice(Ui.Packing);return;
             }
             ++operationSerial;
             benchTake=current;waiting="collect";
@@ -66,7 +66,7 @@ internal sealed partial class Room {
             return;
         }
         if(!state.power||current.have<1||state.bench.Any(x=>x.started>0)){
-            BoardNotice("请重新核对供电、材料和实验台状态");return;
+            BoardNotice(Ui.BenchCheck);return;
         }
         var plan=garden.Schemes[current.recipe].Cast<ProductionScheme>();
         home.RecalculatePlayerItems();
@@ -74,10 +74,10 @@ internal sealed partial class Room {
             var item=requirement.TryCast<ItemRequirement>();
             if(item!=null)item.Test(home.AllStashItems);
             else requirement.TryCast<AreaRequirement>()?.Test(home._areaDataIndex);
-            if(!requirement.Fulfilled){BoardNotice("繁育需要一份对应的普通鲜品");return;}
+            if(!requirement.Fulfilled){BoardNotice(Ui.Regular);return;}
         }
         if(!garden.CanStartByProductionCount()||!garden.CanStartScheme(plan)){
-            BoardNotice("实验台正在使用，请稍后再试");return;
+            BoardNotice(Ui.BenchInUse);return;
         }
         StartOrder(plan,"propagate",true);
     }
@@ -99,11 +99,11 @@ internal sealed partial class Room {
         bool taking=waiting=="collect";
         if(job!=null && (taking?job.started==0:job.started>0)){
             waiting=null;
-            string label=benchTarget==3?"种薯":benchTarget==5?"洋葱种球":CropNames[benchTarget]+"种子";
-            BenchHint(taking?label+" × "+job.count+" 已入库":label+" 开始繁育");
+            string label=SeedLabel(benchTarget);
+            BenchHint(taking?Ui.Stored(label,job.count):Ui.Started(label));
         }else if(now>finishTimeout && native==null){
             ++operationSerial;waiting=null;
-            BenchHint(!taking&&!submitted?"已取消上交":"请核对实验台状态和仓库空间");
+            BenchHint(!taking&&!submitted?Ui.Cancel:Ui.CheckSpace);
         }
     }
 }

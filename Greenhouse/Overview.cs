@@ -107,12 +107,12 @@ internal sealed partial class Room {
         var order=new BoardOrder(seen,c,tier,seeds,gold);
         if(seeds && (order!=askSeed || Time.unscaledTime>seedUntil)){
             askSeed=order;seedUntil=Time.unscaledTime+10f;
-            BoardNotice(BedNames[i]+"   "+Receipt(seen,true)+(seen.savedUnits==0?"，不收鲜菜":"")+" · 再点确认");
+            BoardNotice(Ui.ConfirmSeeds(BedNames[i],Receipt(seen,true),seen.savedUnits==0?Ui.NoFresh:""));
             tipUntil=seedUntil;return;
         }
         askSeed=null;confirm=null;
-        if(seen.batch==0 && !state.power){BoardNotice("先打开藏身处发电机，再上交种植材料。");return;}
-        if(seen.batch==0&&i>=4&&!state.hydro){BoardNotice("水培需要一级集水器或仓库里有余量的滤水器。");return;}
+        if(seen.batch==0 && !state.power){BoardNotice(Ui.TurnOn);return;}
+        if(seen.batch==0&&i>=4&&!state.hydro){BoardNotice(Ui.HydroNeeded);return;}
         panelOrder=order;
         UseBed(i,"board");
     }
@@ -124,7 +124,7 @@ internal sealed partial class Room {
         var a=job.Seen;var b=bed;
         if(state.result!="ok"||a.started!=b.started||a.recipe!=b.recipe||a.batch!=b.batch||
            a.crop!=b.crop||a.next!=b.next||a.ready!=b.ready||a.tended!=b.tended||selection[target]!=job.Crop){
-            BoardNotice("床位状态已刷新，请重新选择操作。");return;
+            BoardNotice(Ui.PlotChanged);return;
         }
         Info($"Overview click {BedNames[target]} crop={job.Crop} seed={job.Seed} batch={b.batch}");
         ActOnBed(job.Seed?"checkSeed":"check",true,job.Gold);
@@ -132,7 +132,7 @@ internal sealed partial class Room {
     private int kitchenFrame;
     private void ToKitchen(){
         if(!BoardOpen||BoardBusy)return;
-        if(KitchenPanel()==null){BoardNotice("未找到营养部。");return;}
+        if(KitchenPanel()==null){BoardNotice(Ui.NoKitchen);return;}
         // The old stage and its input handlers live until the end of the
         // current frame. Let them retire before selecting another facility.
         ToggleBoard(false);
@@ -155,7 +155,7 @@ internal sealed partial class Room {
             panel._onSelected.Invoke(panel);
             return;
         }
-        SiteNotice("未找到营养部。");
+        SiteNotice(Ui.NoKitchen);
     }
     private void DisposeBoard(){
         kitchenFrame=0;

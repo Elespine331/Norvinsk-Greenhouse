@@ -49,7 +49,7 @@ public sealed class HarvestMarketLoad(HttpResponseUtil http, EventOutputHolder e
         new HarvestFleaSupplyPatch().Enable();
         new HarvestFenceResalePatch().Enable();
         HarvestBarterPatch.Reject = session => http.AppendErrorToOutput(events.GetOutput(session),
-            "温室作物和料理只能由玩家出售，请改用其他物品或货币收款。", BackendErrorCodes.UnknownRagfairError);
+            UiErrors.Text(session, "温室作物和料理只能由玩家出售，请改用其他物品或货币收款。"), BackendErrorCodes.UnknownRagfairError);
         new HarvestBarterPatch().Enable();
         HarvestSealedFoodPatch.Draw = allowBoss => HarvestSealedFoodPatch.DrawFood(templates, filters, random, allowBoss);
         new HarvestSealedFoodPatch().Enable();

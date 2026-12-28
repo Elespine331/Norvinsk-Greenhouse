@@ -58,7 +58,20 @@ def manifest(entries,where):
     checked(where)
     where.parent.mkdir(parents=True,exist_ok=True)
     where.write_text(''.join(sha(f)+'  '+f.relative_to(stage).as_posix()+'\n' for f in sorted(entries)),encoding='ascii')
-def runtime():
+def bake_crops(sdk):
+    # Build-time only. Never ship the baker, its build tree or source overrides.
+    baker=checked(root/'Greenhouse-Baker')
+    dest=checked(c/'Resources/Crops')
+    assert not dest.exists()
+    command=[sdk,'run','--project',str(checked(baker/'Baker.csproj')),'-c','Release','--',str(dest)]
+    overrides=checked(baker/'Overrides')
+    if overrides.is_dir():command.append(str(overrides))
+    subprocess.run(command,check=True,cwd=root,env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1'))
+    assert len(list((dest/'Full').glob('*.glb')))==165
+    assert len(list((dest/'Low').glob('*.glb')))==89
+    assert len(list(dest.glob('*.rgba')))==4
+
+def runtime(sdk=None):
     assert not stage.exists(),'Stage already exists. Archive it before staging a replacement.'
     for part,dll,target in [('Greenhouse','NorvinskGreenhouse.dll',c),('Greenhouse-Server','Norvinsk.Harvest.dll',s)]:
         f=root/part/'bin/Release/net10.0'/dll
@@ -85,14 +98,15 @@ def runtime():
         with f.open('rb') as fp:w,h=struct.unpack('<ii',fp.read(8))
         assert 0<w<=2048 and 0<h<=1024 and f.stat().st_size==w*h*4+8,f
         stagefile(f,c/'Resources/Surfaces'/f.name)
+    bake_crops(sdk or os.environ.get('GREENHOUSE_DOTNET','dotnet'))
     manifest([f for folder in (c,s) for f in folder.rglob('*') if f.is_file()],docs/'Runtime.sha256')
-    print('Runtime verified. 2 plugins, 2 configs, 75 textures, JRS notice.')
+    print('Runtime verified. 2 plugins, 2 configs, 75 room maps, 254 plant GLBs, 4 plant maps, JRS notice.')
 def release():
     for path in ['README.md','README-en.md','LICENSE.md','NOTICES.md','Tools/Manage.ps1','Tools/Check-Saves.ps1']:
         stagefile(dev/path,docs/path)
     files=sorted(f for f in stage.rglob('*') if f.is_file())
-    assert len(files)==87,len(files)
-    assert all(f.suffix.lower() in ('.ps1','.md','.json','.txt','.sha256','.dll','.rgba') for f in files)
+    assert len(files)==345,len(files)
+    assert all(f.suffix.lower() in ('.ps1','.md','.json','.txt','.sha256','.dll','.rgba','.glb') for f in files)
     for line in (docs/'Runtime.sha256').read_text().splitlines():
         sig,path=line.split('  ')
         assert sha(stage/path)==sig
@@ -117,7 +131,7 @@ def build():
     env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1',DOTNET_GENERATE_ASPNET_CERTIFICATE='false')
     for project in ('Greenhouse/Greenhouse.csproj','Greenhouse-Server/Harvest.csproj'):
         subprocess.run([sdk,'build',str(checked(root/project)),'-c','Release','-v:q','--nologo','-p:UseSharedCompilation=false',f'-p:GameRoot={game}'],check=True,env=env,cwd=root)
-    runtime()
+    runtime(sdk)
     release()
     print(str(out))
 if __name__=='__main__':{'runtime':runtime,'release':release,'build':build}[sys.argv[1]]()

@@ -80,11 +80,11 @@ internal sealed partial class Room {
             Plugin.Journal.LogWarning("Using plain dial: "+ex.Message);
             for(int i=-16;i<=16;i++){
                 float a=i*MathF.PI/22;
-                Box("graduation",new(gx+.081f*MathF.Sin(a),gy+.081f*MathF.Cos(a),16.028f),
+                MountedBox("graduation",new(gx+.081f*MathF.Sin(a),gy+.081f*MathF.Cos(a),16.028f),
                     new(.0038f,i%4==0?.023f:.011f,.003f),i>=12?valve:dark).localRotation=Quaternion.Euler(0,0,-a*180/MathF.PI);
             }
         }
-        Box("needle",new(gx-.014f,gy+.018f,16.023f),new(.006f,.091f,.004f),valve).localRotation=Quaternion.Euler(0,0,38);
+        MountedBox("needle",new(gx-.014f,gy+.018f,16.023f),new(.006f,.091f,.004f),valve).localRotation=Quaternion.Euler(0,0,38);
         Tube(new(gx,gy,16.031f),new(gx,gy,16.019f),.006f,pipe);
         Bolt(gx,gy,16.02f,dark,.008f);
     }

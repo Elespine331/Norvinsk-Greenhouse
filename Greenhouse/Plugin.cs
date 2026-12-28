@@ -11,7 +11,7 @@ namespace GreenhouseLab;
 [BepInPlugin(Id,"Elespine233-NorvinskGreenhouse",ReleaseVersion)]
 public sealed class Plugin : BasePlugin {
     internal const string Id="com.elespine233.norvinskgreenhouse";
-    internal const string ReleaseVersion="0.10.4";
+    internal const string ReleaseVersion="0.10.5";
 
     [System.Diagnostics.Conditional("DEBUG")]
     internal static void Trace(string message)=>Journal.LogDebug(message);
@@ -39,6 +39,12 @@ public sealed class Plugin : BasePlugin {
         if(SceneWarning!=null)Log.LogWarning("温室场景已停用。"+SceneWarning);
         // These patches work independently of the scene. Keep the native gym
         // recipe list and the market previews usable on a layout conflict.
+        string graphics="Auto";
+        try{
+            graphics=Config.Bind("Performance","Graphics","Auto",
+                "Auto, Low or Full. Auto uses Low with up to 4 GB VRAM or 16 GB RAM. Restart to apply.").Value;
+        }catch(Exception ex){Log.LogWarning("Graphics setting unavailable: "+ex.Message);}
+        RenderBudget.Select(graphics);
         GymFilter.Install();
         KitchenIngredients.Install();
         BorschtSearch.Install();
@@ -49,15 +55,17 @@ public sealed class Plugin : BasePlugin {
 public sealed class CorridorDriver : MonoBehaviour {
     public CorridorDriver(IntPtr ptr):base(ptr){}
     private float checkAt;
-    private Room room;
+    private Room room,preparing;
     private int previous,stable;
     private bool failed,notified;
     private string conflict;
     public void Update(){
         try{
             if(room!=null && room.Alive)room.Frame();
+            preparing?.PumpSurfaces();
             TomatoPack.Poll();
             if(Time.unscaledTime<checkAt)return;
+            if(Ui.Refresh() && room!=null && room.Alive)room.RefreshLanguage();
             string warning=conflict??Plugin.SceneWarning;
             if(warning!=null){
                 if(!notified)NotifyConflict(warning);
@@ -68,26 +76,39 @@ public sealed class CorridorDriver : MonoBehaviour {
                 if(!room.Alive){ResetRoom();stable=0;return;}
                 room.Poll();return;
             }
+            // There is no hideout wall in a raid. Avoid a global scene search.
+            var world=Comfort.Common.Singleton<EFT.GameWorld>.Instantiated?Comfort.Common.Singleton<EFT.GameWorld>.Instance:null;
+            if(world!=null && world.TryCast<global::ClientLocalGameWorld>()!=null && world.TryCast<global::HideoutGameWorld>()==null){
+                CancelPreparation();
+                stable=previous=0;return;
+            }
             var wall=GameObject.Find("22_emergency_wall");
             var shell=wall==null?null:wall.transform.Find("level6/immediate_enable/Basement_Room");
+            if(preparing!=null && !preparing.IsShell(shell))CancelPreparation();
             if(shell==null || !shell.gameObject.activeInHierarchy){
                 stable=previous=0;failed=false;return;
             }
             int id=shell.GetInstanceID();
             if(previous!=id){previous=id;failed=false;stable=0;}
-            if(failed || ++stable<4)return;
+            if(failed || ++stable<2)return;
             var scene=shell.gameObject.scene;
             if(!scene.name.Contains("bunker",StringComparison.OrdinalIgnoreCase))return;
+            if(preparing==null){
+                preparing=new Room(shell);
+                preparing.StartSurfaces();
+            }
+            if(stable<4 || preparing.Preparing)return;
             // Other plugins may have loaded after us. Check the registry and
             // existing room roots once, before touching a wall or gym prop.
             if(IL2CPPChainloader.Instance?.Plugins.ContainsKey(ReleaseGuard.ExtensionId)==true)
                 conflict=ReleaseGuard.Extension;
             else conflict=Room.ExistingOwner(scene);
             if(conflict!=null){
+                CancelPreparation();
                 Plugin.Journal.LogWarning("温室场景已停用。"+conflict);
                 NotifyConflict(conflict);return;
             }
-            room=new Room(shell);
+            room=preparing;preparing=null;
             room.Open();
             room.Poll();
         }catch(Exception e){
@@ -103,20 +124,27 @@ public sealed class CorridorDriver : MonoBehaviour {
             var screen=Obj.FindObjectOfType<HideoutScreenOverlay>();
             if(screen==null||!screen.isActiveAndEnabled||screen._hideoutRear==null)return;
             notified=true;
-            N.NotificationManager.DisplayMessageNotification("温室场景已停用。"+warning,iconType:N.ENotificationIconType.Hideout);
+            N.NotificationManager.DisplayMessageNotification(Ui.Disabled+Ui.Conflict(warning),iconType:N.ENotificationIconType.Hideout);
         }catch(Exception e){
             notified=true;
             Plugin.Journal.LogWarning("温室提示未显示。"+e.GetBaseException().Message);
         }
     }
+    private void CancelPreparation(){
+        var old=preparing;preparing=null;
+        old?.CancelSurfaces();
+    }
     private void ResetRoom(){
+        CancelPreparation();
+        ModelAssets.Clear();
         var old=room;room=null;
         try{old?.Dispose();}catch(Exception e){Plugin.Journal.LogWarning("Scene disposal: "+e.Message);}
     }
     public void LateUpdate()=>MealInHands.Tick();
-    public void OnDisable()=>MealInHands.Clear();
+    public void OnDisable(){MealInHands.Clear();TomatoPack.Clear();CancelPreparation();}
     public void OnDestroy(){
         MealInHands.Clear();
+        TomatoPack.Clear();
         ResetRoom();
     }
 }

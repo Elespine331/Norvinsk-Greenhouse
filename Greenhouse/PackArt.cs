@@ -4,6 +4,7 @@ using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using Obj=UnityEngine.Object;
+using V=System.Numerics.Vector3;
 
 namespace GreenhouseLab;
 
@@ -32,8 +33,25 @@ internal static class PackArt {
         if(k is >=101 and <=107)return k;
         return k is >=2 and <=83 && k%10 is 2 or 3 ? k : -1;
     }
+    // Index the embedded archives without duplicating their mesh and image
+    // payloads on the managed heap. Only the small inventory icons stay hot.
+    private readonly record struct Slice(string Resource,long Position,int Length){
+        internal Stream Open(){
+            var stream=typeof(PackArt).Assembly.GetManifestResourceStream(Resource)
+                ??throw new InvalidDataException(Resource);
+            stream.Position=Position;
+            return stream;
+        }
+        internal Il2CppStructArray<byte> Image(){
+            using var stream=Open();
+            var data=new Il2CppStructArray<byte>(Length);
+            stream.ReadExactly(data.AsSpan());
+            return data;
+        }
+    }
     private sealed class Entry {
-        public byte[] Icon, Atlas, Mesh, Normal, Surface;
+        public byte[] Icon;
+        public Slice Atlas,Mesh,Normal,Surface;
         public ItemIcon Resource;
         public bool Failed;
     }
@@ -41,21 +59,26 @@ internal static class PackArt {
     private static bool initialized, warning;
     private static int uiThread;
     private static Harmony plugin;
-    private static Entry ReadEntry(BinaryReader reader,bool extended){
-        byte[] Read(){
+    private static Entry ReadEntry(BinaryReader reader,bool extended,string resource){
+        var stream=reader.BaseStream;
+        int Length(){
             int n=reader.ReadInt32();
-            if(n<0||n>4*1024*1024)throw new InvalidDataException("Produce.ghp length");
-            var data=reader.ReadBytes(n);
-            if(data.Length!=n)throw new EndOfStreamException();
-            return data;
+            if(n<0||n>4*1024*1024||n>stream.Length-stream.Position)throw new InvalidDataException("Produce.ghp length");
+            return n;
         }
-        return new Entry{Icon=Read(),Atlas=Read(),Mesh=Read(),Normal=extended?Read():null,Surface=extended?Read():null};
+        Slice Read(){
+            int n=Length();
+            var slice=new Slice(resource,stream.Position,n);
+            stream.Position+=slice.Length;
+            return slice;
+        }
+        return new Entry{Icon=reader.ReadBytes(Length()),Atlas=Read(),Mesh=Read(),Normal=extended?Read():default,Surface=extended?Read():default};
     }
-    private static Entry LoadSupplement(Stream stream,int key){
+    private static Entry LoadSupplement(Stream stream,int key,string resource){
         using var reader=new BinaryReader(stream);
         if(reader.ReadInt32()!=0x39414847 || reader.ReadInt32()!=1 || reader.ReadInt32()!=key)
             throw new InvalidDataException("Supplement header or item ID");
-        var item=ReadEntry(reader,true);
+        var item=ReadEntry(reader,true,resource);
         if(stream.Position!=stream.Length || item.Icon.Length==0 || item.Mesh.Length==0 || item.Atlas.Length==0 ||
            item.Normal.Length==0 || item.Surface.Length==0)throw new InvalidDataException("Supplement contents");
         return item;
@@ -74,7 +97,7 @@ internal static class PackArt {
             var loaded=new Dictionary<int,Entry>();
             for(int i=0;i<count;i++){
                 int key=reader.ReadInt32();
-                loaded.Add(key,ReadEntry(reader,extended));
+                loaded.Add(key,ReadEntry(reader,extended,"Greenhouse.Produce08"));
             }
             if(stream.Position!=stream.Length)throw new InvalidDataException("Unexpected trailing item data");
             // An absent or damaged supplement must not take the original market offline.
@@ -82,7 +105,7 @@ internal static class PackArt {
                 try{
                     using var data=typeof(PackArt).Assembly.GetManifestResourceStream("Greenhouse."+name);
                     if(data==null)throw new InvalidDataException(name+".ghp not embedded");
-                    loaded.Add(key,LoadSupplement(data,key));
+                    loaded.Add(key,LoadSupplement(data,key,"Greenhouse."+name));
                 }catch(Exception ex){Plugin.Journal.LogWarning(name+" art fallback: "+ex.GetBaseException().Message);}
             }
             AddSupplement(RawPotato,"RawPotato");
@@ -99,10 +122,10 @@ internal static class PackArt {
             Plugin.Journal.LogWarning("Greenhouse icon fallback: "+ex.GetBaseException().Message);
         }
     }
-    private static Texture2D Decode(byte[] data,bool mipmaps,bool linear=false) {
+    private static Texture2D Decode(Il2CppStructArray<byte> data,bool mipmaps,bool linear=false) {
         var texture=new Texture2D(2,2,TextureFormat.RGBA32,mipmaps,linear,false);
         try {
-            if(!ImageConversion.LoadImage(texture,(Il2CppStructArray<byte>)data,true))
+            if(!ImageConversion.LoadImage(texture,data,true))
                 throw new InvalidDataException("Greenhouse texture");
             texture.wrapMode=TextureWrapMode.Clamp;
             texture.filterMode=mipmaps?FilterMode.Trilinear:FilterMode.Bilinear;
@@ -116,7 +139,7 @@ internal static class PackArt {
             int key=Key(__0.StringTemplateId);
             if(key<0||!entries.TryGetValue(key,out e)||e.Failed)return true;
             if(e.Resource==null||e.Resource.Sprite==null){
-                Texture2D tex=Decode(e.Icon,true);
+                Texture2D tex=Decode((Il2CppStructArray<byte>)e.Icon,true);
                 Sprite sprite=null;
                 try {
                     string label="GH market "+key.ToString("D2");
@@ -161,20 +184,14 @@ internal static class PackArt {
     internal sealed class Preview {
         private readonly List<MeshRenderer> hidden=new();
         private GameObject child;
-        private Mesh mesh;
-        private Material material;
-        private Texture2D texture, normal, surface, contact;
+        private ModelAssets assets;
         internal GameObject Root=>child;
         internal void Release(){
             if(child!=null){child.SetActive(false);Obj.Destroy(child);}
             foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
             hidden.Clear();
-            if(mesh!=null)Obj.Destroy(mesh);
-            if(material!=null)Obj.Destroy(material);
-            if(texture!=null)Obj.Destroy(texture);
-            if(normal!=null)Obj.Destroy(normal);
-            if(surface!=null)Obj.Destroy(surface);
-            if(contact!=null)Obj.Destroy(contact);
+            child=null;
+            ModelAssets.Return(ref assets);
         }
         internal bool Build(GameObject source,Camera cam,string code){
             int key=Key(code);
@@ -205,7 +222,7 @@ internal static class PackArt {
             foreach(var r in visible){
                 hidden.Add(r);r.forceRenderingOff=true;
             }
-            Plugin.Trace($"{child.name} preview layer={layer} native={source.name} size={bounds.size} span={span:F4} vertices={n} mapped={normal!=null} contacts={contact!=null}");
+            Plugin.Trace($"{child.name} preview layer={layer} native={source.name} size={bounds.size} span={span:F4} vertices={n} mapped={assets.Normal!=null} contacts={assets.Contact!=null}");
             return true;
         }
 
@@ -218,42 +235,72 @@ internal static class PackArt {
             var shader=Shader.Find("Standard");
             if(shader==null)return null;
             Create(e,shader,key,choice,anchor,center,layer,x,y,z,true);
-            return material;
+            return assets.Skin;
         }
 
         private int Create(Entry e,Shader shader,int key,bool choice,Transform t,
                            Vector3 center,int layer,Vector3 x,Vector3 y,Vector3 z,bool held) {
-            using var reader=new BinaryReader(new MemoryStream(e.Mesh,false));
+            static V Basis(Vector3 v)=>new(v.x,v.y,v.z);
+            string label=(held?"GH meal ":"GH pack ")+key.ToString("D2");
+            var fit=new ModelAssets.Fit(key,held,Basis(x),Basis(y),Basis(z));
+            assets=ModelAssets.Take(fit);
+            if(assets.Mesh==null)BuildMesh(e,shader,fit,choice,label);
+            child=new GameObject(label);child.SetActive(false);child.layer=layer;
+            child.transform.SetParent(t,false);
+            child.transform.localPosition=center;
+            child.AddComponent<MeshFilter>().sharedMesh=assets.Mesh;
+            var display=child.AddComponent<MeshRenderer>();
+            display.sharedMaterial=assets.Skin;
+            display.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            return assets.Mesh.vertexCount;
+        }
+        private void BuildMesh(Entry e,Shader shader,ModelAssets.Fit fit,bool choice,string label){
+            var (key,held,x,y,z)=fit;
+            using var reader=new BinaryReader(e.Mesh.Open());
             int n=reader.ReadInt32(),m=reader.ReadInt32();
-            bool mapped=e.Normal?.Length>0 && e.Surface?.Length>0;
+            bool mapped=e.Normal.Length>0 && e.Surface.Length>0;
             if(n<=0||n>65535||m<3||m%3!=0||8L+(mapped?21L:20L)*n+2L*m!=e.Mesh.Length)
                 throw new InvalidDataException("Produce mesh layout");
-            var vertices=new Vector3[n];var uv=new Vector2[n];
-            bool mirror=Vector3.Dot(Vector3.Cross(x,y),z)<0;
+            var pos=new Il2CppStructArray<Vector3>(n);
+            var tex=new Il2CppStructArray<Vector2>(n);
+            var vertices=pos.AsSpan();var uv=tex.AsSpan();
+            bool mirror=V.Dot(V.Cross(x,y),z)<0;
             for(int i=0;i<n;i++){
-                vertices[i]=reader.ReadSingle()*x+reader.ReadSingle()*y+reader.ReadSingle()*z;
-                uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
+                var p=reader.ReadSingle()*x+reader.ReadSingle()*y+reader.ReadSingle()*z;
+                vertices[i]=new(){x=p.X,y=p.Y,z=p.Z};
+                uv[i]=new(){x=reader.ReadSingle(),y=reader.ReadSingle()};
             }
-            var triangles=new int[m];
+            var faces=new Il2CppStructArray<int>(m);
+            var triangles=faces.AsSpan();
             for(int i=0;i<m;i+=3){
                 triangles[i]=reader.ReadUInt16();
                 triangles[i+(mirror?2:1)]=reader.ReadUInt16();
                 triangles[i+(mirror?1:2)]=reader.ReadUInt16();
             }
-            string label=(held?"GH meal ":"GH pack ")+key.ToString("D2");
-            mesh=new Mesh{name=label};
-            mesh.vertices=vertices;mesh.uv=uv;
-            mesh.SetTriangles((Il2CppStructArray<int>)triangles,0,true);
+            var mesh=assets.Mesh=new Mesh{name=label};
+            mesh.vertices=pos;mesh.uv=tex;
+            mesh.SetTriangles(faces,0,true);
             mesh.RecalculateNormals();
-            texture=Decode(e.Atlas,true);texture.name=label;
-            material=new Material(shader){mainTexture=texture,name=label};
+            bool rampNeeded=mapped && (key>=101 || key is 12 or 13 or 22 or 23 or 32 or 33 or 42 or 43 or 52 or 53 or 62 or 63 or 72 or 73 or 82 or 83);
+            if(mapped)mesh.RecalculateTangents();
+            if(rampNeeded){
+                var second=new Il2CppStructArray<Vector2>(n);
+                var contacts=second.AsSpan();
+                for(int i=0;i<n;i++)contacts[i]=new(){x=reader.ReadByte()/255f,y=.5f};
+                mesh.uv2=second;
+            }
+            if(assets.Skin==null)BuildSurface(e,shader,held,choice,label,mapped,rampNeeded);
+            assets.Complete(n,m);
+        }
+        private void BuildSurface(Entry e,Shader shader,bool held,bool choice,string label,bool mapped,bool rampNeeded){
+            var texture=assets.Atlas=Decode(e.Atlas.Image(),true);texture.name=label;
+            var material=assets.Skin=new Material(shader){mainTexture=texture,name=label};
             material.SetFloat("_Glossiness",.23f);
             material.SetFloat("_GlossyReflections",0);
             material.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             if(mapped){
-                mesh.RecalculateTangents();
-                normal=Decode(e.Normal,true,true);normal.name=label+" normal";
-                surface=Decode(e.Surface,true,true);surface.name=label+" occlusion and finish";
+                var normal=assets.Normal=Decode(e.Normal.Image(),true,true);normal.name=label+" normal";
+                var surface=assets.Surface=Decode(e.Surface.Image(),true,true);surface.name=label+" occlusion and finish";
                 material.SetTexture("_BumpMap",normal);
                 material.SetFloat("_BumpScale",.93f);
                 material.EnableKeyword("_NORMALMAP");
@@ -262,13 +309,8 @@ internal static class PackArt {
                 material.EnableKeyword("_METALLICGLOSSMAP");
                 material.SetTexture("_OcclusionMap",surface);
                 material.SetFloat("_OcclusionStrength",.77f);
-                if(key>=101 || key is 12 or 13 or 22 or 23 or 32 or 33 or 42 or 43 or 52 or 53 or 62 or 63 or 72 or 73 or 82 or 83){
-                    // One scalar in UV2 addresses a tiny greyscale ramp. Unlike the
-                    // repeated UV0 detail, each leaf keeps its own baked contacts.
-                    var second=new Vector2[n];
-                    for(int i=0;i<n;i++)second[i]=new Vector2(reader.ReadByte()/255f,.5f);
-                    mesh.uv2=second;
-                    contact=new Texture2D(64,1,TextureFormat.RGBA32,false,false,false);
+                if(rampNeeded){
+                    var contact=assets.Contact=new Texture2D(64,1,TextureFormat.RGBA32,false,false,false);
                     contact.name=label+" contact ramp";
                     contact.filterMode=FilterMode.Bilinear;contact.wrapMode=TextureWrapMode.Clamp;
                     var ramp=new Color32[64];
@@ -296,14 +338,6 @@ internal static class PackArt {
                 material.SetVector("_EmissionColor",new Vector4(strength,strength,strength,1));
                 material.EnableKeyword("_EMISSION");
             }
-            child=new GameObject(label);child.SetActive(false);child.layer=layer;
-            child.transform.SetParent(t,false);
-            child.transform.localPosition=center;
-            child.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var display=child.AddComponent<MeshRenderer>();
-            display.sharedMaterial=material;
-            display.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            return n;
         }
     }
 }

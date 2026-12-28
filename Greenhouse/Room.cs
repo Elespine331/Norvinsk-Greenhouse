@@ -128,6 +128,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
         static void Clean(Action action){
             try{action();}catch(Exception e){Plugin.Journal.LogWarning("Scene cleanup: "+e.Message);}
         }
+        Clean(ReleaseCrops);
         Clean(ReleaseBedActions);
         Clean(DisposeBoard);
         Clean(ReleasePicker);
@@ -154,6 +155,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
     }
     internal void Frame(){
         SiteSafety();
+        PumpCrops();
         BoardFrame();
         BedActionFrame();
         if(PickingSupplies())return;
@@ -183,7 +185,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
     }
     private void Toggle(){
         if(tier==0){
-            SiteNotice("请先在藏身处总览中选择「温室」并完成建造。");
+            SiteNotice(Ui.BuildHere);
             return;
         }
         if(opened && DoorOccupied()){Info("Service door closing blocked by occupant");return;}

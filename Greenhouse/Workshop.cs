@@ -9,18 +9,21 @@ internal sealed partial class Room {
     private readonly Dictionary<string, Material> stencils=new();
     private Material valve, tank, trim;
     private Texture2D Albedo(string id){
-        if(textures.TryGetValue(id,out var tex))return tex;
-        string dir=Path.Combine(Plugin.Home,"Resources","Surfaces");
-        using var reader=new BinaryReader(File.OpenRead(Path.Combine(dir,id+".rgba")));
-        int w=reader.ReadInt32(),h=reader.ReadInt32();
-        if(w<=0||h<=0||w>2048||h>1024||reader.BaseStream.Length!=w*h*4+8)throw new InvalidDataException(id);
-        var colors=new Il2CppStructArray<Color32>(w*h);
-        reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(colors.AsSpan()));
+        if(textures.TryGetValue(id,out var tex) && tex!=null)return tex;
+        using var reader=new BinaryReader(File.OpenRead(SurfacePath(id)));
+        var (w,h)=SurfacePixels.Header(reader);
+        bool reduce=SurfacePixels.Reduce(id,w,h,RenderBudget.Low);
+        var colors=new Il2CppStructArray<Color32>(reduce?w*h/4:w*h);
+        SurfacePixels.Read(reader.BaseStream,w,h,reduce,System.Runtime.InteropServices.MemoryMarshal.AsBytes(colors.AsSpan()));
+        return UploadSurface(id,w,h,reduce,colors);
+    }
+    private static string SurfacePath(string id)=>Path.Combine(Plugin.Home,"Resources","Surfaces",id+".rgba");
+    private Texture2D UploadSurface(string id,int w,int h,bool reduce,Il2CppStructArray<Color32> colors){
         bool linear=id.EndsWith("_n",StringComparison.Ordinal)||id.EndsWith("_m",StringComparison.Ordinal);
         bool tile=linear||id.EndsWith("_d",StringComparison.Ordinal);
-        tex=Own(new Texture2D(w,h,TextureFormat.RGBA32,true,linear,false));
+        var tex=Own(new Texture2D(reduce?w/2:w,reduce?h/2:h,TextureFormat.RGBA32,true,linear,false));
         tex.name="GH "+id;tex.wrapMode=tile && w<2048?TextureWrapMode.Repeat:TextureWrapMode.Clamp;
-        tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=tile?8:4;
+        tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=reduce?2:tile?8:4;
         // Counter mip loss at grazing incidence on the two floor panels. Only
         // our own maps are affected, even if global anisotropy is disabled.
         tex.mipMapBias=id switch{
@@ -29,7 +32,7 @@ internal sealed partial class Room {
         // Only the base level is stored on disk. Generate the mip chain in Apply.
         tex.SetPixels32(colors,0);
         tex.Apply(true,true);
-        textures.Add(id,tex);return tex;
+        textures[id]=tex;return tex;
     }
     private MeshRenderer Label(string id,Vector3 pos,float w,float h,bool reverse=false,Transform holder=null){
         if(!stencils.TryGetValue(id,out var mat)){
@@ -68,7 +71,7 @@ internal sealed partial class Room {
         }
         DoorPull();
         Box("entrance light",new(7.3f,2.818f,12.629f),new(.595f,.081f,.206f),metal);
-        lamps.Add(Box("entry tube",new(7.3f,2.765f,12.596f),new(.511f,.031f,.113f),warm).GetComponent<MeshRenderer>());
+        lamps.Add(MountedBox("entry tube",new(7.3f,2.765f,12.596f),new(.511f,.031f,.113f),warm).GetComponent<MeshRenderer>());
         Point("GH entry",new(7.30f,2.23f,12.03f),1.89f,2.84f,new(1f,.897f,.725f));
         // Distribution run above the work area.
         Box("end manifold",new(12.625f,2.63f,16.242f),new(.126f,.396f,.23f),trim);
@@ -84,7 +87,7 @@ internal sealed partial class Room {
         // Left-end grille and a shutoff valve at the supply manifold.
         Box("extractor case",new(2.84f,2.01f,16.243f),new(1.04f,.659f,.145f),metal,true);
         Box("grille",new(2.84f,2.01f,16.161f),new(.94f,.558f,.024f),dark);
-        for(int i=0;i<7;i++)Box("louver",new(2.84f,1.776f+i*.078f,16.11f),new(.95f,.023f,.099f),pipe).localRotation=Quaternion.Euler(-25,0,0);
+        for(int i=0;i<7;i++)MountedBox("louver",new(2.84f,1.776f+i*.078f,16.11f),new(.95f,.023f,.099f),pipe).localRotation=Quaternion.Euler(-25,0,0);
         Tube(new(4.592f,.05f,16.23f),new(4.592f,2.53f,16.23f),.035f,feed);
         Box("water junction",new(4.592f,1.355f,16.176f),new(.57f,.693f,.298f),metal,true);
         Box("supply surround",new(4.592f,1.537f,16.0254f),new(.461f,.142f,.0038f),trim);
@@ -138,7 +141,7 @@ internal sealed partial class Room {
             for(int j=0;j<3;j++){
                 float h=y+.22f+j*.061f;
                 Box("slots",new(1.752f,h,13.81f),new(.006f,.031f,.69f),dark);
-                Box("pressed vent",new(1.759f,h+.009f,13.81f),new(.019f,.028f,.698f),metal)
+                MountedBox("pressed vent",new(1.759f,h+.009f,13.81f),new(.019f,.028f,.698f),metal)
                     .localRotation=Quaternion.Euler(0,0,26);
             }
         }
@@ -146,7 +149,7 @@ internal sealed partial class Room {
         Box("east sill",new(12.505f,1.901f,13.578f),new(1.81f,.046f,.141f),trim);
         Box("east screen",new(12.514f,2.554f,13.594f),new(1.62f,.974f,.034f),dark);
         for(int i=0;i<11;i++)
-            Box("return air",new(12.51f,2.116f+.088f*i,13.636f),new(1.624f,.027f,.089f),trim).localRotation=Quaternion.Euler(33,0,0);
+            MountedBox("return air",new(12.51f,2.116f+.088f*i,13.636f),new(1.624f,.027f,.089f),trim).localRotation=Quaternion.Euler(33,0,0);
         foreach(float x in new[]{11.72f,12.503f,13.313f})Box("retainer",new(x,2.55f,13.685f),new(.047f,1.136f,.069f),metal);
     }
     private void Plumbing(float x){

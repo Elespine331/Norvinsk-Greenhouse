@@ -126,7 +126,7 @@ internal sealed partial class Room {
         foreach(float y in new[]{1.392f,1.856f}){
             Box("cable saddle",new(x,y,z-.006f),new(.016f,.034f,.015f),dark);
             Box("tie head",new(x,y,z+.008f),new(.014f,.011f,.006f),masking);
-            Box("tie tail",new(x+.019f,y-.002f,z+.009f),new(.031f,.006f,.002f),masking)
+            MountedBox("tie tail",new(x+.019f,y-.002f,z+.009f),new(.031f,.006f,.002f),masking)
                 .localRotation=Quaternion.Euler(0,-6,-11);
             Tube(new(x,y-.003f,z),new(x,y+.003f,z),.009f,masking,10);
         }
@@ -167,7 +167,7 @@ internal sealed partial class Room {
         }
         Ring(.028f,.031f,.031f,trim);
         Ring(.031f,.048f,.030f,masking);
-        Box("tape tail",new(cx+.0476f,deck+.015f,cz-.022f),new(.0016f,.029f,.053f),masking)
+        MountedBox("tape tail",new(cx+.0476f,deck+.015f,cz-.022f),new(.0016f,.029f,.053f),masking)
             .localRotation=Quaternion.Euler(0,-5,0);
         shadow.Round(cx,deck+.0007f,cz,.045f,.008f);
         V pen=new(6.919f,deck+.0095f,19.884f);
@@ -177,7 +177,7 @@ internal sealed partial class Room {
         Tube(End(-.078f),End(-.070f),.0097f,dark,16);
         Tube(End(.042f),End(.082f),.0099f,dark,16);
         Tube(End(.049f),End(.054f),.0101f,valve,16);
-        Box("pen clip",End(.055f)+new Vector3(0,.0109f,0),new(.044f,.003f,.004f),dark)
+        MountedBox("pen clip",End(.055f)+new Vector3(0,.0109f,0),new(.044f,.003f,.004f),dark)
             .localRotation=Quaternion.Euler(0,19.34f,0);
         shadow.Flat(pen.X,deck+.00065f,pen.Z,.157f,.016f,.006f,19.34f,true);
     }

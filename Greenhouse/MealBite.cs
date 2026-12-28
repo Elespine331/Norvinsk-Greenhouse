@@ -73,12 +73,15 @@ internal static class MealBite {
         }
         var mesh=new Mesh{name="GH mouthful "+k};
         try{
-            mesh.vertices=v.ToArray();
-            mesh.uv=uv.ToArray();
-            mesh.uv2=Enumerable.Repeat(new Vector2(.99f,.5f),v.Count).ToArray();
-            mesh.SetTriangles((Il2CppStructArray<int>)f.ToArray(),0,true);
+            mesh.vertices=RenderBudget.Native(v);
+            mesh.uv=RenderBudget.Native(uv);
+            var contacts=new Il2CppStructArray<Vector2>(v.Count);
+            contacts.AsSpan().Fill(new(.99f,.5f));
+            mesh.uv2=contacts;
+            mesh.SetTriangles(RenderBudget.Native(f),0,true);
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
+            mesh.UploadMeshData(true);
             return mesh;
         }catch{UnityEngine.Object.Destroy(mesh);throw;}
     }

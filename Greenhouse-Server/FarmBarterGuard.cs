@@ -118,7 +118,7 @@ internal static class FarmBarterGuard
             if (groups is not [{ Count: 1 }] || groups[0][0].Template != order.Plan.Product ||
                 groups[0][0].Upd?.StackObjectsCount != 1 || __1.Callback is not { } purchase)
             {
-                http.AppendErrorToOutput(__3, "兑换物品已变化，请刷新货单", BackendErrorCodes.ItemsMissingFromStash);
+                http.AppendErrorToOutput(__3, UiErrors.Text(__0, "兑换物品已变化，请刷新货单"), BackendErrorCodes.ItemsMissingFromStash);
                 return false;
             }
 
@@ -179,7 +179,7 @@ internal static class FarmBarterGuard
             Monitor.Enter(TomatoBed.Gate, ref __state);
             var reason = Validate(__1, __0, plan, __2.User.Id, __3.Count, 0, __3.Items);
             if (reason == null) return true;
-            http.AppendErrorToOutput(__4, reason, BackendErrorCodes.ItemsMissingFromStash);
+            http.AppendErrorToOutput(__4, UiErrors.Text(__0, reason), BackendErrorCodes.ItemsMissingFromStash);
             return false;
         }
 

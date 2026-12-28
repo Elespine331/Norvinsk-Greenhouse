@@ -102,7 +102,7 @@ internal sealed partial class Room {
         // Independent luminaires follow the hideout's existing power and lighting.
         foreach(float z in new[]{17.00f,19.87f}){
             Box("batten",new(7.30f,2.284f,z),new(1.254f,.073f,.127f),hydroSteel);
-            lamps.Add(Box("batten panel",new(7.30f,2.235f,z),new(1.125f,.031f,.097f),warm).GetComponent<MeshRenderer>());
+            lamps.Add(MountedBox("batten panel",new(7.30f,2.235f,z),new(1.125f,.031f,.097f),warm).GetComponent<MeshRenderer>());
             foreach(int s in new[]{-1,1})Box("batten cap",new(7.30f+.592f*s,2.246f,z),new(.062f,.054f,.125f),hydroBlue);
         }
         Point("GH overhead",new(7.29f,1.865f,17.19f),.72f,3.59f,new(.893f,.971f,1f));

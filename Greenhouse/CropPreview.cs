@@ -5,7 +5,7 @@ namespace GreenhouseLab;
 // Stable indices are shared with BedRouter and the physical card pockets.
 // No client clock drives growth or mints produce.
 internal sealed partial class Room {
-    enum Stage { Sown, Sprout, Leaves, Flower, GreenFruit, Ready, AwaitSupplies, Finished }
+    enum Stage { Sown=0, Sprout=1, Leaves=2, Flower=3, GreenFruit=4, Ready=5, AwaitSupplies=6, Finished=7 }
     private sealed class Stand(int slot,Transform parent){
         internal readonly int Slot=slot;
         internal readonly Transform Site=parent;
@@ -13,6 +13,8 @@ internal sealed partial class Room {
         internal Stage Display=Stage.Finished;
         internal bool Repeat;
         internal GameObject Shown;
+        internal PlantModel Model;
+        internal bool Pending;
     }
     private readonly Stand[] crops=new Stand[6];
     private readonly int[] selection=[0,1,2,3,7,8];
@@ -44,7 +46,7 @@ internal sealed partial class Room {
         int slot=TargetCrop();
         if(slot<0){
             if(walker!=null && walker.HideoutPlayer!=null && walker.HideoutPlayer.gameObject.activeInHierarchy && OccupiedExtension)
-                BedHint("面向任一半格土床或水培架按 F7 · 空土床 F6 换种");
+                BedHint(Ui.Aim);
             return;
         }
         UseBed(slot,change?"change":seeds?"checkSeed":"check");
@@ -61,48 +63,101 @@ internal sealed partial class Room {
         bool repeat=v.batch>1;
         if(s.Crop==v.crop && s.Display==state && s.Repeat==repeat)return;
         if(s.Slot<4 && tags[s.Slot]!=null)tags[s.Slot].sharedMaterial=handwriting[v.crop<0?9:v.crop];
-        if(s.Shown!=null){
-            s.Shown.SetActive(false);
-            foreach(var filter in s.Shown.GetComponentsInChildren<MeshFilter>(true)){
-                var m=filter.sharedMesh;
-                if(m!=null && owned.Remove(m))Obj.Destroy(m);
-            }
-            Obj.Destroy(s.Shown);s.Shown=null;
-        }
+        ReleasePlot(s);
         s.Display=state;s.Crop=v.crop;s.Repeat=repeat;
         Info($"Plot {BedNames[v.slot]} crop={v.crop} stage={state} batch={v.batch} progress={v.elapsed}/{v.total}");
-        if(state is Stage.Finished or Stage.Sown || s.Crop<0)return;
-        GameObject fresh=new("GH "+BedNames[s.Slot]+" "+CropNames[s.Crop]+" "+state);
-        fresh.SetActive(false);
-        fresh.transform.SetParent(s.Site,false);
-        var previous=equipmentParent;
-        try{
-            equipmentParent=fresh.transform;
-            float g=state switch{Stage.Sprout=>.18f,Stage.Leaves=>.38f,Stage.Flower=>.535f,Stage.GreenFruit=>.8f,_=>1f};
-            float set=state==Stage.AwaitSupplies?0:g;
-            if(repeat)g=1;
-            if(s.Slot<4){
-                float x=(s.Slot<2?5.82f:8.78f)+(s.Slot%2==0?-.329f:.329f);
-                if(s.Crop==0){
-                    SoilTomato(x-.135f,.964f,15.36f,1+s.Slot*3,g,set);
-                    SoilTomato(x+.126f,.964f,15.664f,2+s.Slot*3,g,set);
-                }else SoilVegetables(x,s.Slot,s.Crop,g);
-            }else if(s.Slot==4){
-                for(int i=0;i<24;i++){
-                    int seed=100+i;
-                    float size=state==Stage.Ready?(seed%9==3?.72f:seed%5==0?.83f:1f):g;
-                    HydroLettuce(5.877f+(i%12<6?-.176f:.176f),i<12?.866f:1.491f,17.174f+.38f*(i%6),seed,size);
-                }
-            }else{
-                for(int j=0;j<4;j++)HydroVine(8.729f,.798f,17.248f+.586f*j,47+j,
-                    j==3?MathF.Min(.77f,g):g,set);
+        // Store only the latest request for each plot. A harvest can cancel a
+        // partially loaded model without ever showing the superseded crop.
+        if(drawing==s)EndCrop();
+        s.Pending=state is not (Stage.Finished or Stage.Sown) && s.Crop>=0;
+    }
+
+    private Stand drawing;
+    private int nextPlot;
+    private PlantModel building;
+    private Task<PlantLoad> loading;
+    private void EndCrop(){
+        if(building!=null && building.Users==0)building.Release();
+        building=null;drawing=null;
+        if(loading is {IsCompleted:true})loading=null;
+    }
+    private void ReleasePlot(Stand s){
+        if(s.Shown!=null){
+            s.Shown.SetActive(false);
+            Obj.Destroy(s.Shown);
+            s.Shown=null;
+        }
+        var model=s.Model;s.Model=null;
+        if(model!=null && --model.Users==0){
+            plantModels.Remove(model.Key);
+            model.Release();
+        }
+    }
+    private void ReleaseCrops(){
+        EndCrop();
+        loading=null;
+        foreach(var model in plantModels.Values)model.Release();
+        plantModels.Clear();
+    }
+    private void PumpCrops(){
+        if(drawing==null){
+            // A canceled read can finish off-thread. Ignore its data and
+            // keep rapid slot changes from queuing more disk jobs behind it.
+            if(loading is {IsCompleted:false})return;
+            loading=null;
+            for(int i=0;i<crops.Length;i++){
+                var slot=crops[(nextPlot+i)%crops.Length];
+                if(slot is not {Pending:true})continue;
+                drawing=slot;slot.Pending=false;
+                nextPlot=(slot.Slot+1)%crops.Length;
+                break;
             }
-            BakeHardware();
-            s.Shown=fresh;fresh.SetActive(true);
+            if(drawing==null)return;
+        }
+        var s=drawing;
+        GameObject fresh=null;
+        try{
+            if(building==null){
+                var key=CropFile.Select(s.Crop,s.Slot,(int)s.Display,s.Repeat,RenderBudget.Low);
+                if(!plantModels.TryGetValue(key,out building)){
+                    building=new PlantModel(key);
+                    loading=ReadPlant(key,produceSkin==null,cherrySkin==null);
+                    return;
+                }
+            }
+            // One outstanding read per room. Share only fully uploaded models.
+            if(loading!=null){
+                if(!loading.IsCompleted)return;
+                var load=loading.GetAwaiter().GetResult();
+                if(load.Error!=null)throw new InvalidDataException(building.Key.Relative,load.Error);
+                if(load.Leaves!=null){LeafMaterial(load.Leaves);load.Leaves=null;return;}
+                if(load.Cherries!=null){CherryMaterial(load.Cherries);load.Cherries=null;return;}
+                var data=load.Data;
+                var part=data.Parts[building.Parts.Count];
+                UploadPlantPart(building,data.Bytes,part);
+                if(building.Parts.Count<data.Parts.Length)return;
+            }
+            fresh=new GameObject("GH "+BedNames[s.Slot]+" "+CropNames[s.Crop]+" "+s.Display);
+            fresh.SetActive(false);
+            fresh.transform.SetParent(s.Site,false);
+            var origin=CropFile.Origin(s.Slot);
+            fresh.transform.localPosition=new Vector3(origin.X,origin.Y,origin.Z);
+            foreach(var (mesh,skin) in building.Parts){
+                var node=new GameObject(mesh.name);
+                node.transform.SetParent(fresh.transform,false);
+                node.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var renderer=node.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial=skin;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            fresh.SetActive(true);
+            if(building.Users==0)plantModels.Add(building.Key,building);
+            ++building.Users;s.Model=building;s.Shown=fresh;
+            EndCrop();
         }catch(Exception ex){
-            batches.Clear();parts.Clear();fittings.Clear();
-            Obj.Destroy(fresh);
+            EndCrop();
+            if(fresh!=null)Obj.Destroy(fresh);
             Plugin.Journal.LogWarning("Crop mesh skipped: "+ex);
-        }finally{equipmentParent=previous;}
+        }
     }
 }
