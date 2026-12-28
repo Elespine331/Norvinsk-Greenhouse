@@ -2,7 +2,7 @@
 
 Build a greenhouse behind the Gym, grow nine crops, cook seven meals and bring your harvest to three traders. This repository contains the source for the Windows single-player release. The [English player guide](Greenhouse-Release/README-en.md) and [中文安装指南](Greenhouse-Release/README.md) cover backups, compatibility, setup, configuration, network use and removal.
 
-## Building version 0.10.5
+## Building version 0.10.6
 
 1. Use a separate Windows SPT 5.0.0 installation paired with EFT 1.3.5.1-48982. Run SPT once so that `BepInEx\interop` exists. Close the game and server. The installer, game, interop assemblies, BepInEx and SPT server libraries are supplied locally and are excluded here.
 2. Install the .NET 10 SDK and use Python 3.11 or newer. No Python packages or third-party mods are required. The release was built with .NET SDK 10.0.303. The SDK must include the ASP.NET Core targeting pack. Keep the supplied asset files intact.

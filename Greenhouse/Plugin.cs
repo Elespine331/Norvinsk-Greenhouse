@@ -3,6 +3,7 @@ using BepInEx.Unity.IL2CPP;
 using BepInEx.Logging;
 using EFT.Hideout;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using N=EFT.Communications;
 using Obj=UnityEngine.Object;
 
@@ -11,7 +12,7 @@ namespace GreenhouseLab;
 [BepInPlugin(Id,"Elespine233-NorvinskGreenhouse",ReleaseVersion)]
 public sealed class Plugin : BasePlugin {
     internal const string Id="com.elespine233.norvinskgreenhouse";
-    internal const string ReleaseVersion="0.10.5";
+    internal const string ReleaseVersion="0.10.6";
 
     [System.Diagnostics.Conditional("DEBUG")]
     internal static void Trace(string message)=>Journal.LogDebug(message);
@@ -56,34 +57,58 @@ public sealed class CorridorDriver : MonoBehaviour {
     public CorridorDriver(IntPtr ptr):base(ptr){}
     private float checkAt;
     private Room room,preparing;
+    private GameObject wall;
     private int previous,stable;
     private bool failed,notified;
     private string conflict;
+    // A hideout may still be resident while another world is running. Do not
+    // assume every raid uses ClientLocalGameWorld. Menus may have no world.
+    private static bool OtherWorld(){
+        if(!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated)return false;
+        var world=Comfort.Common.Singleton<EFT.GameWorld>.Instance;
+        return world==null || world.TryCast<global::HideoutGameWorld>()==null;
+    }
+    private Transform FindShell(Scene scene){
+        if(wall==null || wall.scene.handle!=scene.handle){
+            wall=null;
+            foreach(var candidate in scene.GetRootGameObjects()){
+                if(candidate!=null && candidate.name=="22_emergency_wall"){wall=candidate;break;}
+            }
+        }
+        return wall!=null && wall.activeInHierarchy
+            ?wall.transform.Find("level6/immediate_enable/Basement_Room"):null;
+    }
     public void Update(){
         try{
-            if(room!=null && room.Alive)room.Frame();
-            preparing?.PumpSurfaces();
+            // Item inspection and LateUpdate's food models also work in raids.
             TomatoPack.Poll();
-            if(Time.unscaledTime<checkAt)return;
-            if(Ui.Refresh() && room!=null && room.Alive)room.RefreshLanguage();
+            float now=Time.unscaledTime;
+            bool due=now>=checkAt;
+            if(!due && room==null && preparing==null)return;
+            if(due)checkAt=now+.65f;
+            if(OtherWorld()){
+                LeaveHideout();
+                return;
+            }
+            if((room!=null && !room.Alive) || (preparing!=null && !preparing.ShellActive)){
+                LeaveHideout();
+                return;
+            }
+            room?.Frame();
+            preparing?.PumpSurfaces();
+            if(!due)return;
+            if(Ui.Refresh())room?.RefreshLanguage();
+            if(room!=null){room.Poll();return;}
+            // EFT 48982 loads the hideout additively. Look up the scene, never
+            // the world's objects, even during loading when GameWorld is absent.
+            var scene=SceneManager.GetSceneByName("bunker_2");
+            if(!scene.IsValid() || !scene.isLoaded){LeaveHideout();return;}
             string warning=conflict??Plugin.SceneWarning;
             if(warning!=null){
                 if(!notified)NotifyConflict(warning);
                 return;
             }
-            checkAt=Time.unscaledTime+.65f;
-            if(room!=null){
-                if(!room.Alive){ResetRoom();stable=0;return;}
-                room.Poll();return;
-            }
-            // There is no hideout wall in a raid. Avoid a global scene search.
-            var world=Comfort.Common.Singleton<EFT.GameWorld>.Instantiated?Comfort.Common.Singleton<EFT.GameWorld>.Instance:null;
-            if(world!=null && world.TryCast<global::ClientLocalGameWorld>()!=null && world.TryCast<global::HideoutGameWorld>()==null){
-                CancelPreparation();
-                stable=previous=0;return;
-            }
-            var wall=GameObject.Find("22_emergency_wall");
-            var shell=wall==null?null:wall.transform.Find("level6/immediate_enable/Basement_Room");
+            var shell=FindShell(scene);
             if(preparing!=null && !preparing.IsShell(shell))CancelPreparation();
             if(shell==null || !shell.gameObject.activeInHierarchy){
                 stable=previous=0;failed=false;return;
@@ -91,8 +116,6 @@ public sealed class CorridorDriver : MonoBehaviour {
             int id=shell.GetInstanceID();
             if(previous!=id){previous=id;failed=false;stable=0;}
             if(failed || ++stable<2)return;
-            var scene=shell.gameObject.scene;
-            if(!scene.name.Contains("bunker",StringComparison.OrdinalIgnoreCase))return;
             if(preparing==null){
                 preparing=new Room(shell);
                 preparing.StartSurfaces();
@@ -100,16 +123,16 @@ public sealed class CorridorDriver : MonoBehaviour {
             if(stable<4 || preparing.Preparing)return;
             // Other plugins may have loaded after us. Check the registry and
             // existing room roots once, before touching a wall or gym prop.
+            conflict=Room.CheckLayout(scene,out var gym,out var style);
             if(IL2CPPChainloader.Instance?.Plugins.ContainsKey(ReleaseGuard.ExtensionId)==true)
                 conflict=ReleaseGuard.Extension;
-            else conflict=Room.ExistingOwner(scene);
             if(conflict!=null){
                 CancelPreparation();
                 Plugin.Journal.LogWarning("温室场景已停用。"+conflict);
                 NotifyConflict(conflict);return;
             }
             room=preparing;preparing=null;
-            room.Open();
+            room.Open(gym,style);
             room.Poll();
         }catch(Exception e){
             Plugin.Journal.LogError("温室场景初始化或更新失败，正在恢复原场景。请检查客户端资源和藏身处改造模组。"+e);
@@ -134,6 +157,10 @@ public sealed class CorridorDriver : MonoBehaviour {
         var old=preparing;preparing=null;
         old?.CancelSurfaces();
     }
+    private void LeaveHideout(){
+        wall=null;previous=stable=0;failed=false;
+        if(room!=null || preparing!=null)ResetRoom();
+    }
     private void ResetRoom(){
         CancelPreparation();
         ModelAssets.Clear();
@@ -141,7 +168,7 @@ public sealed class CorridorDriver : MonoBehaviour {
         try{old?.Dispose();}catch(Exception e){Plugin.Journal.LogWarning("Scene disposal: "+e.Message);}
     }
     public void LateUpdate()=>MealInHands.Tick();
-    public void OnDisable(){MealInHands.Clear();TomatoPack.Clear();CancelPreparation();}
+    public void OnDisable(){MealInHands.Clear();TomatoPack.Clear();LeaveHideout();}
     public void OnDestroy(){
         MealInHands.Clear();
         TomatoPack.Clear();

@@ -1,4 +1,4 @@
-# 诺文斯克温室 · Norvinsk Greenhouse 0.10.5「安家」
+# 诺文斯克温室 · Norvinsk Greenhouse 0.10.6「安家」
 
 [English](README-en.md) · Windows 单人 SPT 5.0.0 · EFT 1.3.5.1-48982
 
@@ -36,7 +36,7 @@ Check 只读核对版本、双端文件和已知冲突。Install 仅用于全新
 
 ## 启动与建造
 
-先运行本套 SPT 的服务端，等到启动完成，再用同一套启动器进游戏。服务端应有 `[Norvinsk Greenhouse] Server 0.10.5 loaded`。客户端 `BepInEx\LogOutput.log` 应有 `Norvinsk Greenhouse 0.10.5 | EFT 48982` 和 `Greenhouse item icons loaded: 38`。只看到一端的加载信息时请退出，先补齐安装。
+先运行本套 SPT 的服务端，等到启动完成，再用同一套启动器进游戏。服务端应有 `[Norvinsk Greenhouse] Server 0.10.6 loaded`。客户端 `BepInEx\LogOutput.log` 应有 `Norvinsk Greenhouse 0.10.6 | EFT 48982` 和 `Greenhouse item icons loaded: 38`。只看到一端的加载信息时请退出，先补齐安装。
 
 **看不到芽苗图标时先查易碎墙。** 在藏身处完成原版拆墙并验收最后阶段，房间达到第 6 阶段后，查看健身区旁的「温室」入口。已建健身区仍可能有待验收的拆墙工程。新温室从 00 级开始。点图标或底栏进入，点「建造」或「升级」查看库存和需求，在原版上交窗口确认。确认后工具也会消耗。
 

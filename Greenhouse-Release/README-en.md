@@ -1,4 +1,4 @@
-# Norvinsk Greenhouse 0.10.5 · A Place to Call Home
+# Norvinsk Greenhouse 0.10.6 · A Place to Call Home
 
 [中文说明](README.md) · Windows · SPT 5.0.0 single player · EFT 1.3.5.1-48982
 
@@ -36,7 +36,7 @@ If your system blocks the scripts, make your own backup and merge the three fold
 
 ## First launch
 
-Start the server and look for `[Norvinsk Greenhouse] Server 0.10.5 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.5 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
+Start the server and look for `[Norvinsk Greenhouse] Server 0.10.6 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.6 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
 
 Finish dismantling the Defective Wall, including the final completion step in the Hideout. The room must reach stage 6 even if the Gym is already available. Look for the sprout next to the Gym on the bottom bar. A new greenhouse starts at 00. Open the build or upgrade screen to check the exact materials and available quantities. Confirming the handover consumes everything shown, including tools.
 

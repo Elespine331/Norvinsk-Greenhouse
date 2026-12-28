@@ -26,7 +26,8 @@ internal sealed partial class Room(Transform shell) : IDisposable {
     private HideoutController utility;
     private EFT.HideoutPlayerOwner walker;
     private Material warm, off;
-    internal bool Alive=>shell!=null && shell.gameObject.activeInHierarchy && root!=null;
+    internal bool ShellActive=>shell!=null && shell.gameObject.activeInHierarchy && scene.isLoaded;
+    internal bool Alive=>ShellActive && root!=null;
     [System.Diagnostics.Conditional("DEBUG")]
     private static void Info(string text)=>Plugin.Trace(text);
     private T Own<T>(T x) where T:Obj {owned.Add(x);return x;}
@@ -57,22 +58,28 @@ internal sealed partial class Room(Transform shell) : IDisposable {
         t.position=old+delta;
     }
     private const string RootName="Norvinsk Greenhouse - service corridor";
-    internal static string ExistingOwner(Scene scene){
-        bool Present(string name){
-            var instance=GameObject.Find(name);
-            return instance!=null && instance.scene.handle==scene.handle;
+    internal static string CheckLayout(Scene scene,out GameObject gym,out GameObject style){
+        gym=style=null;
+        string conflict=null;
+        // Recheck ownership after streaming. All of these objects are roots
+        // of this bunker, even when the menu and a map are loaded alongside it.
+        foreach(var obj in scene.GetRootGameObjects()){
+            if(obj==null || !obj.activeInHierarchy)continue;
+            switch(obj.name){
+                case "Hideout extensions":return ReleaseGuard.Extension;
+                case RootName:case "GreenhouseLab - service corridor":conflict=ReleaseGuard.Duplicate;break;
+                case "23_gym":gym=obj;break;
+                case "STYLE":style=obj;break;
+            }
         }
-        if(Present("Hideout extensions"))return ReleaseGuard.Extension;
-        return Present(RootName)||Present("GreenhouseLab - service corridor")?ReleaseGuard.Duplicate:null;
+        return conflict;
     }
-    internal void Open(){
+    internal void Open(GameObject gym,GameObject style){
         var body=Find(shell,"Basement_Room_COLLIDER").GetComponent<MeshCollider>();
         if(body==null || body.sharedMesh==null)throw new InvalidDataException("Basement collider missing.");
         layer=body.gameObject.layer;
         if(Math.Abs(shell.position.x-5.642f)>.05f || Math.Abs(shell.position.z-4.591f)>.05f)
             throw new InvalidDataException("Unexpected coordinates, no cut.");
-        var gym=GameObject.Find("23_gym");
-        var style=GameObject.Find("STYLE");
         if(style==null || gym==null)throw new InvalidDataException("Hideout style/gym absent.");
         root=new GameObject(RootName);
         SceneManager.MoveGameObjectToScene(root,scene);
