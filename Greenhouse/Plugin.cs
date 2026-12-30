@@ -12,7 +12,7 @@ namespace GreenhouseLab;
 [BepInPlugin(Id,"Elespine233-NorvinskGreenhouse",ReleaseVersion)]
 public sealed class Plugin : BasePlugin {
     internal const string Id="com.elespine233.norvinskgreenhouse";
-    internal const string ReleaseVersion="0.10.6";
+    internal const string ReleaseVersion="0.10.7";
 
     [System.Diagnostics.Conditional("DEBUG")]
     internal static void Trace(string message)=>Journal.LogDebug(message);

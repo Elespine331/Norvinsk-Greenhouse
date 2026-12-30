@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Norvinsk Greenhouse 0.10.6. Offline verification and reversible first install.
+  Norvinsk Greenhouse 0.10.7. Offline verification and reversible first install.
   From an extracted folder use -Action Check or Install -SptRoot 'D:\SPT'.
   From the installed Tools folder use -Action Verify or Uninstall.
 #>
@@ -67,7 +67,7 @@ function Test-Files([string]$Root,[bool]$AllowSettings) {
             if(!$seen.ContainsKey($f.FullName.Substring($Root.Length+1))) { throw "模组目录存在清单外文件，请人工确认 $($f.Name)" }
         }
     }
-    Write-Host "0.10.6 客户端、服务端、授权、模型和贴图核对通过。"
+    Write-Host "0.10.7 客户端、服务端、授权、模型和贴图核对通过。"
 }
 function Copy-ExactTree([string]$From,[string]$To) {
     if(Test-Path -LiteralPath $To) {throw "目标已存在 $To"}

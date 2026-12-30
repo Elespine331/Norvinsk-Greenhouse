@@ -1,5 +1,6 @@
 using UnityEngine;
 using EFT.UI;
+using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Obj=UnityEngine.Object;
 using V=System.Numerics.Vector3;
@@ -17,7 +18,6 @@ internal static class TomatoPack {
         public Material Skin=>Assets?.Skin;
         public PackArt.Preview Pack;
         public string Code;
-        public int Frame;
         public void Release(){
             if(Pack!=null)Pack.Release();
             else if(Child!=null){Child.SetActive(false);Obj.Destroy(Child);}
@@ -25,63 +25,100 @@ internal static class TomatoPack {
             ModelAssets.Return(ref Assets);
         }
     }
-    private static readonly Dictionary<int,Display> live=new();
+    // Only an EFT inspection panel can own an insert. Backpack and container
+    // windows share ItemUiContext but never own one of these panels.
+    private static readonly Dictionary<nint,ItemSpecificationPanel> panels=new();
+    private static readonly Dictionary<nint,Display> live=new();
     private static float next;
-    private static int frame;
-    private static bool warned;
+    private static bool installed,warned;
     private static string pending;
     private static void Pending(string note){
         if(pending==note)return;
         pending=note;Plugin.Trace("Tomato inspect waiting: "+note);
     }
+    private static void Install(){
+        installed=true;
+        PackArt.Install();
+        try{
+            var type=typeof(ItemSpecificationPanel);
+            var show=AccessTools.DeclaredMethod(type,nameof(ItemSpecificationPanel.Show));
+            var close=AccessTools.DeclaredMethod(type,nameof(ItemSpecificationPanel.Close),Type.EmptyTypes);
+            if(show==null||close==null)throw new MissingMethodException("ItemSpecificationPanel.Show/Close");
+            var harmony=new Harmony(Plugin.Id+".inspect");
+            harmony.Patch(close,prefix:new HarmonyMethod(typeof(TomatoPack),nameof(Closed)));
+            harmony.Patch(show,postfix:new HarmonyMethod(typeof(TomatoPack),nameof(Shown)));
+        }catch(Exception ex){
+            Plugin.Journal.LogWarning("Greenhouse inspection hooks unavailable: "+ex.GetBaseException().Message);
+        }
+    }
+    private static void Release(nint id){
+        if(live.Remove(id,out var prior))prior.Release();
+    }
+    private static void Forget(nint id){
+        panels.Remove(id);
+        Release(id);
+    }
+    private static void Warn(Exception ex){
+        if(warned)return;
+        warned=true;
+        Plugin.Journal.LogWarning("Greenhouse inspection skipped: "+ex);
+    }
+    private static bool Ours(string code)=>code==Regular||code==Choice||PackArt.CanPreview(code);
+    private static void Shown(ItemSpecificationPanel __instance){
+        try{
+            if(__instance==null)return;
+            var id=__instance.Pointer;
+            // A pooled panel can switch items without being destroyed.
+            if(!Ours(__instance._item?.StringTemplateId)){Forget(id);return;}
+            panels[id]=__instance;
+            next=0;
+        }catch(Exception ex){Warn(ex);}
+    }
+    private static void Closed(ItemSpecificationPanel __instance){
+        try{
+            if(panels.Count!=0 && __instance!=null)Forget(__instance.Pointer);
+        }catch(Exception ex){Warn(ex);}
+    }
     internal static void Clear(){
+        panels.Clear();
         foreach(var instance in live.Values)instance.Release();
         live.Clear();
         ModelAssets.Clear();
     }
     internal static void Poll(){
-        PackArt.Install();
-        if(Time.unscaledTime<next)return;
-        ModelAssets.Prune(Time.unscaledTime);
-        next=Time.unscaledTime+(live.Count==0?.31f:.095f);
-        // In first person outside all inventory views there is nothing to decorate.
-        if(live.Count==0 && Cursor.lockState==CursorLockMode.Locked)return;
-        ++frame;
-        try{
-            var ui=ItemUiContext.Instance;
-            if(ui==null)return;
-            var container=ui._infoWindowsContainer;
-            var panels=container==null ? null : container.GetComponentsInChildren<ItemSpecificationPanel>(false);
-            if(panels==null || (panels.Length==0 && ui._windows?.Count>0))
-                panels=Obj.FindObjectsOfType<ItemSpecificationPanel>();
-            foreach(var panel in panels){
-                if(panel==null||!panel.isActiveAndEnabled||panel._item==null)continue;
-                string code=panel._item.StringTemplateId;
-                if(code!=Regular&&code!=Choice&&!PackArt.CanPreview(code))continue;
+        if(!installed)Install();
+        if(panels.Count==0 && !ModelAssets.HasIdle)return;
+        float now=Time.unscaledTime;
+        if(now<next)return;
+        ModelAssets.Prune(now);
+        next=now+(panels.Count==0?1f:.095f);
+        // Preview assets arrive asynchronously. Follow only the actual panels
+        // until EFT closes or recycles them. A failed panel cannot poison another.
+        foreach(var (id,panel) in panels){
+            try{
+                if(panel==null||!panel.isActiveAndEnabled){Forget(id);continue;}
+                var code=panel._item?.StringTemplateId;
+                if(!Ours(code)){Forget(id);continue;}
                 var view=panel._weaponPreview;
-                if(view==null){Pending("preview");continue;}
-                if(view._currentItem!=null && view._currentItem.StringTemplateId!=code){Pending("model switching");continue;}
+                if(view==null){Release(id);Pending("preview");continue;}
+                if(view._currentItem!=null && view._currentItem.StringTemplateId!=code){
+                    Release(id);Pending("model switching");continue;
+                }
                 var model=view._originalObject;
                 if(model==null&&view._positionedObject!=null)model=view._positionedObject.gameObject;
-                if(model==null||!model.activeInHierarchy){Pending("original object");continue;}
-                int id=model.GetInstanceID();
+                if(model==null||!model.activeInHierarchy){Release(id);Pending("original object");continue;}
                 if(live.TryGetValue(id,out var prior)){
-                    if(prior.Model==model&&prior.Child!=null&&prior.Code==code){prior.Frame=frame;continue;}
-                    prior.Release();live.Remove(id);
+                    if(prior.Model==model&&prior.Child!=null&&prior.Code==code)continue;
+                    Release(id);
                 }
                 var cam=view.WeaponPreviewCamera;
                 if(cam==null){Pending("camera");continue;}
-                var d=new Display{Model=model,Code=code,Frame=frame};
+                var d=new Display{Model=model,Code=code};
                 try{if(Build(d,cam))live.Add(id,d);else d.Release();}
                 catch{d.Release();throw;}
-            }
-        }catch(Exception ex){
-            if(!warned){Plugin.Journal.LogWarning("Tomato inspect deferred: "+ex);warned=true;}
-            next=Time.unscaledTime+2;
-        }finally{
-            // .NET permits removing the current dictionary entry during iteration.
-            foreach(var pair in live)if(pair.Value.Frame!=frame){
-                pair.Value.Release();live.Remove(pair.Key);
+            }catch(Exception ex){
+                Forget(id);
+                Warn(ex);
             }
         }
     }

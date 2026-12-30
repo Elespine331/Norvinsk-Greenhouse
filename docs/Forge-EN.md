@@ -129,7 +129,7 @@ The download is larger because it includes prebuilt crop models. On lower-end PC
 1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder and your settings outside SPT.
 2. Extract the release ZIP into an empty folder. If updating, move the previous greenhouse client, server and guide folders out of SPT first. Save your custom settings.
 3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Keep both halves on the same version. Stop and check if prompted to overwrite files.
-4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.6 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 38`.
+4. Start the server. Look for `[Norvinsk Greenhouse] Server 0.10.7 loaded` before launching the game. Check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 38`.
 
 **This mod stores items and progress in your profile.** Before removal, stop the server, back up current progress and follow `NorvinskGreenhouse\README-en.md` to run the read-only `Tools\Check-Saves.ps1`. If references remain, keep the mod installed or restore a complete pre-install backup with its matching mods. Restoring a backup rolls back all later progress.
 

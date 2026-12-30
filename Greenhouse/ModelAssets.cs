@@ -10,6 +10,7 @@ namespace GreenhouseLab;
 internal sealed class ModelAssets {
     internal readonly record struct Fit(int Key,bool Held,V X,V Y,V Z);
     private static readonly List<ModelAssets> Idle=new(4);
+    internal static bool HasIdle=>Idle.Count!=0;
     private static long budgetUsed;
     private Fit fit;
     private long size;

@@ -1,8 +1,12 @@
-# Norvinsk Greenhouse 0.10.6 · A Place to Call Home
+# Norvinsk Greenhouse 0.10.7 · A Place to Call Home
 
 [中文说明](README.md) · Windows · SPT 5.0.0 single player · EFT 1.3.5.1-48982
 
 Build a greenhouse behind the Gym. Start with two soil beds and expand to four beds, two hydroponic racks and a propagation bench. Save seeds from nine crops, prepare seven dishes at the Nutrition Unit and trade your harvest through eight barters.
+
+## 0.10.7 performance fix
+
+Fixed recurring frame spikes with backpacks and nested containers open in the stash or in a raid. The mod now tracks individual inspection panels only for greenhouse items. This also benefits players who have yet to build the greenhouse. Existing profiles require no migration. Thanks to kumamoon and BeanMan456 for the reports.
 
 **No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Greenhouse controls, messages and item descriptions are available in Chinese, English and Russian. The interface follows the game language and falls back to English. The optional offline tools use Chinese. Other builds, modified room files and multiplayer, including Fika, have not been tested.
 
@@ -36,7 +40,7 @@ If your system blocks the scripts, make your own backup and merge the three fold
 
 ## First launch
 
-Start the server and look for `[Norvinsk Greenhouse] Server 0.10.6 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.6 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
+Start the server and look for `[Norvinsk Greenhouse] Server 0.10.7 loaded`. Once the server is ready, use the matching launcher. Look in `BepInEx\LogOutput.log` for `Norvinsk Greenhouse 0.10.7 | EFT 48982` and `Greenhouse item icons loaded: 38`. If only one half loads, quit and check the installation before playing.
 
 Finish dismantling the Defective Wall, including the final completion step in the Hideout. The room must reach stage 6 even if the Gym is already available. Look for the sprout next to the Gym on the bottom bar. A new greenhouse starts at 00. Open the build or upgrade screen to check the exact materials and available quantities. Confirming the handover consumes everything shown, including tools.
 

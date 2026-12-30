@@ -124,7 +124,7 @@
 1. 关闭游戏、启动器和服务端。把整个 `SPT_Runtime\user\profiles` 和模组配置备份到游戏目录外。
 2. 将安装 ZIP 解压到空目录。升级时先把旧温室的客户端、服务端和说明目录移出游戏，保留自定义配置。
 3. 将 `BepInEx`、`SPT_Runtime`、`NorvinskGreenhouse` 三个目录合并到含 `EscapeFromTarkov.exe` 的 SPT 根目录。两端必须同版。遇到覆盖提示先停下检查。
-4. 先启动服务端，看到 `[Norvinsk Greenhouse] Server 0.10.6 loaded` 后再启动游戏。可在 `BepInEx\LogOutput.log` 查找 `Greenhouse item icons loaded: 38`。
+4. 先启动服务端，看到 `[Norvinsk Greenhouse] Server 0.10.7 loaded` 后再启动游戏。可在 `BepInEx\LogOutput.log` 查找 `Greenhouse item icons loaded: 38`。
 
 **存档会记录温室物品和进度。** 卸载前停服，另存当前档，按 `NorvinskGreenhouse\README.md` 运行只读检查 `Tools\Check-Saves.ps1`。仍有引用时请保留模组，或整套恢复安装前的存档和对应模组。恢复备份会失去之后的进度。
 
