@@ -25,6 +25,7 @@
     <EmbeddedResource Include="Foundry\SeedLabels.ghl" LogicalName="Greenhouse.SeedLabels" />
     <Reference Include="$(Interop)\Cinemachine.dll" Private="false"/>
     <Reference Include="$(Interop)\Comfort.dll" Private="false"/>
+    <Reference Include="$(Interop)\CoreServices.dll" Private="false"/>
     <Reference Include="$(Interop)\Diz.Binding.dll" Private="false"/>
     <Reference Include="$(Interop)\Sirenix.Serialization.dll" Private="false"/>
     <Reference Include="$(Core)\BepInEx.Core.dll;$(Core)\BepInEx.Unity.IL2CPP.dll;$(Core)\Il2CppInterop.Runtime.dll;$(Core)\Il2CppInterop.Common.dll;$(Core)\0Harmony.dll" Private="false"/>

@@ -130,7 +130,8 @@
 
 ## 兼容性与设置
 
-- **Hideout Extensions** 与温室占用同一段墙和通道，请分开安装。依赖它的 K9 Companion 1.5.2 也受影响。Fika 和其他多人环境未验证。
+- **Hideout Extensions** 与温室占用同一段墙和通道，请分开安装。依赖它的 K9 Companion 1.5.2 也受影响。
+- **Fika 3.0.0** 在 0.10.7 r3 中可正常显示本地藏身处的温室入口。已验证管理面板和原有种植位，多人战局及远程服务端仍未验证。
 - **UltimateFlea** 用户请注意，默认配置仍保护两本高级教材、GPS 信号放大单元、直流变压器和微控制器电路板的原版跳蚤禁售。停服后可在 `SPT_Runtime\user\mods\Norvinsk-Harvest` 内调整 `Harvest-market.json` 和稀有增效剂配置 `G02-loot.json`。
 - 温室通过当前 SPT 会话向所选服务端的 `/norvinsk/bed01` 发送操作、床位、面板状态、配方编号和开始时间，同步进度、供电、用水、产出和库存。无外部遥测或自动下载。
 

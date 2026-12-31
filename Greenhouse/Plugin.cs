@@ -5,7 +5,7 @@ using EFT.Hideout;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using N=EFT.Communications;
-using Obj=UnityEngine.Object;
+using EFT.UI;
 
 namespace GreenhouseLab;
 
@@ -61,12 +61,24 @@ public sealed class CorridorDriver : MonoBehaviour {
     private int previous,stable;
     private bool failed,notified;
     private string conflict;
-    // A hideout may still be resident while another world is running. Do not
-    // assume every raid uses ClientLocalGameWorld. Menus may have no world.
+    // Fika may load after this plugin. Read its registration on the first
+    // driver tick, after BepInEx has finished loading both plugins.
+    private static bool? fika;
+    private static bool FikaLoaded=>fika??=IL2CPPChainloader.Instance?.Plugins.ContainsKey("com.fika.core")==true;
     private static bool OtherWorld(){
-        if(!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated)return false;
+        // Fika can keep a dormant bunker loaded between worlds. Wait for
+        // the local hideout world before opening or updating that bunker.
+        if(!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated)return FikaLoaded;
         var world=Comfort.Common.Singleton<EFT.GameWorld>.Instance;
-        return world==null || world.TryCast<global::HideoutGameWorld>()==null;
+        if(world==null)return true;
+        if(world.TryCast<global::HideoutGameWorld>()!=null)return false;
+        // On EFT 48982 Fika 3.0.0 creates a plain ClientLocalGameWorld here.
+        // Its raid hosts and clients are subclasses, so TryCast is too broad.
+        if(!FikaLoaded || !Comfort.Common.Singleton<HideoutRepresentation>.Instantiated ||
+           world.GetIl2CppType().Pointer!=Il2CppInterop.Runtime.Il2CppType.Of<global::ClientLocalGameWorld>().Pointer ||
+           world.LocationId!="hideout")return true;
+        var player=world.MainPlayer;
+        return player==null || player.TryCast<EFT.HideoutPlayer>()==null || player.GameWorld!=world;
     }
     private Transform FindShell(Scene scene){
         if(wall==null || wall.scene.handle!=scene.handle){
@@ -141,10 +153,18 @@ public sealed class CorridorDriver : MonoBehaviour {
         }
     }
 
+    // Leaving the overview can keep the entire bunker loaded. Follow the
+    // game's existing UI registration even while the screen is disabled.
+    // Do not search a loaded scene for an inactive (or not yet created) UI.
+    internal static HideoutScreenOverlay CurrentOverlay(){
+        if(!CommonUI.Instantiated)return null;
+        var ui=CommonUI.Instance;
+        return ui==null?null:ui.HideoutScreenOverlay;
+    }
     private void NotifyConflict(string warning){
         checkAt=Time.unscaledTime+3;
         try{
-            var screen=Obj.FindObjectOfType<HideoutScreenOverlay>();
+            var screen=CurrentOverlay();
             if(screen==null||!screen.isActiveAndEnabled||screen._hideoutRear==null)return;
             notified=true;
             N.NotificationManager.DisplayMessageNotification(Ui.Disabled+Ui.Conflict(warning),iconType:N.ENotificationIconType.Hideout);

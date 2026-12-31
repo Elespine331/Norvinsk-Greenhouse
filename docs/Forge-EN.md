@@ -135,7 +135,8 @@ The download is larger because it includes prebuilt crop models. On lower-end PC
 
 ## Compatibility and settings
 
-- **Hideout Extensions** occupies the same wall and corridor. Use separate installations. This also affects K9 Companion 1.5.2, which requires that extension. Multiplayer, including Fika, is untested.
+- **Hideout Extensions** occupies the same wall and corridor. Use separate installations. This also affects K9 Companion 1.5.2, which requires that extension.
+- **Fika 3.0.0** — Version 0.10.7 r3 restores the greenhouse in the local Hideout. We tested the management panel and existing plots on one PC. Co-op raids and remote servers are untested.
 - **UltimateFlea** users should know that both advanced textbooks, the GPS signal amplifier, current converter and microcontroller board stay off the flea by default. With the server stopped, edit `Harvest-market.json` or the rare additive settings in `G02-loot.json` under `SPT_Runtime\user\mods\Norvinsk-Harvest`.
 - The mod uses your existing SPT session. It sends the action, plot, panel state, recipe ID and start time to `/norvinsk/bed01` on your selected server to synchronize progress, power, water, yields and stock. No external telemetry or automatic downloads.
 

@@ -19,7 +19,7 @@ docs=stage/'NorvinskGreenhouse'
 c=stage/'BepInEx/plugins/NorvinskGreenhouse'
 s=stage/'SPT_Runtime/user/mods/Norvinsk-Harvest'
 out=(rel if fresh else dev)/'dist'
-base='NorvinskGreenhouse-'+ver+'-SPT5.0-EFT48982'
+base='NorvinskGreenhouse-'+ver+'-r3-SPT5.0-EFT48982'
 assert (root/'Greenhouse/Greenhouse.csproj').is_file() and (root/'Greenhouse-Server/Harvest.csproj').is_file()
 assert surfaces.is_dir() and (game/'SPT_Runtime/SPTarkov.Server.Core.dll').is_file()
 def check_identity():

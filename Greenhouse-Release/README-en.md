@@ -4,11 +4,17 @@
 
 Build a greenhouse behind the Gym. Start with two soil beds and expand to four beds, two hydroponic racks and a propagation bench. Save seeds from nine crops, prepare seven dishes at the Nutrition Unit and trade your harvest through eight barters.
 
-## 0.10.7 performance fix
+## 0.10.7 revision 3 (r3)
+
+After you left the Hideout, the greenhouse could keep looking for its closed overview every few seconds. It now reads the game's registered screen directly. This fixes a recurring hitch in the stash, even before you build the greenhouse.
+
+**Already on 0.10.7?** Use the ZIP with `-r3-` in its name and update both halves together. Both plugins still report 0.10.7. Back up your profiles and settings first. No wipe or rebuild is needed.
+
+Fixed a missing greenhouse in the Hideout with Fika installed. We checked the entrance, management panel and existing plots on a local Fika 3.0.0 setup. You can keep your current greenhouse. Thanks to el_saucier for the report.
 
 Fixed recurring frame spikes with backpacks and nested containers open in the stash or in a raid. The mod now tracks individual inspection panels only for greenhouse items. This also benefits players who have yet to build the greenhouse. Existing profiles require no migration. Thanks to kumamoon and BeanMan456 for the reports.
 
-**No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Greenhouse controls, messages and item descriptions are available in Chinese, English and Russian. The interface follows the game language and falls back to English. The optional offline tools use Chinese. Other builds, modified room files and multiplayer, including Fika, have not been tested.
+**No third-party mod is required.** The mod uses the components bundled with SPT. Keep any other mods your character already needs. Greenhouse controls, messages and item descriptions are available in Chinese, English and Russian. The interface follows the game language and falls back to English. The optional offline tools use Chinese. Co-op raids, remote servers, other builds and modified Hideouts are untested.
 
 ## Install
 

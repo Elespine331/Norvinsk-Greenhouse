@@ -181,8 +181,8 @@ internal sealed partial class Room {
         try{
             if(screen==null||uiRoot==null||!screen.isActiveAndEnabled||screen._hideoutRear==null){
                 if(Time.unscaledTime<nextFindUi)return;
-                nextFindUi=Time.unscaledTime+2;
-                var found=Obj.FindObjectOfType<HideoutScreenOverlay>();
+                var found=CorridorDriver.CurrentOverlay();
+                if(found==null && utility!=null)found=utility._hideoutScreenOverlay;
                 if(found==null||!found.isActiveAndEnabled||found._hideoutRear==null)return;
                 if(found==screen&&uiRoot!=null)return;
                 DisposeBoard();restoreMap=null;screen=found;
