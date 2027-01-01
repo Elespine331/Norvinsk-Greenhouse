@@ -64,6 +64,7 @@ internal sealed partial class Room {
     private void ShowEquipment(int level){
         if(level==3)equipment[2].SetActive(true);
         closure.SetActive(level!=3);
+        setWetCutaway?.Invoke(level==3);
         if(eastAisle!=null)eastAisle.transform.localPosition=
             level==3?new(11.21f,2.47f,14.14f):new(11.21f,2.39f,14.515f);
         for(int i=0;i<3;i++){

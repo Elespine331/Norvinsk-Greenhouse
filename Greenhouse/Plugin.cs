@@ -9,10 +9,11 @@ using EFT.UI;
 
 namespace GreenhouseLab;
 
+[BepInDependency(ReleaseGuard.ExtensionId,BepInDependency.DependencyFlags.SoftDependency)]
 [BepInPlugin(Id,"Elespine233-NorvinskGreenhouse",ReleaseVersion)]
 public sealed class Plugin : BasePlugin {
     internal const string Id="com.elespine233.norvinskgreenhouse";
-    internal const string ReleaseVersion="0.10.7";
+    internal const string ReleaseVersion="1.0.0";
 
     [System.Diagnostics.Conditional("DEBUG")]
     internal static void Trace(string message)=>Journal.LogDebug(message);
@@ -61,17 +62,30 @@ public sealed class CorridorDriver : MonoBehaviour {
     private int previous,stable;
     private bool failed,notified;
     private string conflict;
+    private IRoomProvider provider;
+    private bool connected,annexFailed;
+    private GameObject style;
+    private Transform Style(Scene scene){
+        if(style!=null && style.scene.handle==scene.handle)return style.transform;
+        style=null;
+        foreach(var obj in scene.GetRootGameObjects())if(obj!=null && obj.name=="STYLE"){style=obj;break;}
+        return style==null?null:style.transform;
+    }
     // Fika may load after this plugin. Read its registration on the first
     // driver tick, after BepInEx has finished loading both plugins.
     private static bool? fika;
     private static bool FikaLoaded=>fika??=IL2CPPChainloader.Instance?.Plugins.ContainsKey("com.fika.core")==true;
-    private static bool OtherWorld(){
+    internal static bool OtherWorld(){
         // Fika can keep a dormant bunker loaded between worlds. Wait for
         // the local hideout world before opening or updating that bunker.
         if(!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated)return FikaLoaded;
         var world=Comfort.Common.Singleton<EFT.GameWorld>.Instance;
         if(world==null)return true;
-        if(world.TryCast<global::HideoutGameWorld>()!=null)return false;
+        if(world.TryCast<global::HideoutGameWorld>()!=null){
+            // Each interop read copies the string. Keep this check local to the current frame.
+            var location=world.LocationId;
+            return !string.IsNullOrEmpty(location) && location!="hideout";
+        }
         // On EFT 48982 Fika 3.0.0 creates a plain ClientLocalGameWorld here.
         // Its raid hosts and clients are subclasses, so TryCast is too broad.
         if(!FikaLoaded || !Comfort.Common.Singleton<HideoutRepresentation>.Instantiated ||
@@ -97,8 +111,14 @@ public sealed class CorridorDriver : MonoBehaviour {
             float now=Time.unscaledTime;
             bool due=now>=checkAt;
             if(!due && room==null && preparing==null)return;
-            if(due)checkAt=now+.65f;
-            if(OtherWorld()){
+            if(due){checkAt=now+.65f;MealInHands.Observe();}
+            if(!connected){provider=HeRooms.Connect();connected=true;}
+            // During HE streaming a real bunker and even its representation
+            // can exist before the player world. Never build in that gap.
+            if(OtherWorld() || provider?.RaidCopy==true ||
+               ((provider!=null || Plugin.SceneWarning==ReleaseGuard.Extension) &&
+                (!Comfort.Common.Singleton<EFT.GameWorld>.Instantiated ||
+                 !Comfort.Common.Singleton<HideoutRepresentation>.Instantiated))){
                 LeaveHideout();
                 return;
             }
@@ -110,44 +130,64 @@ public sealed class CorridorDriver : MonoBehaviour {
             preparing?.PumpSurfaces();
             if(!due)return;
             if(Ui.Refresh())room?.RefreshLanguage();
-            if(room!=null){room.Poll();return;}
-            // EFT 48982 loads the hideout additively. Look up the scene, never
-            // the world's objects, even during loading when GameWorld is absent.
+            if(room!=null && provider==null){room.Poll();return;}
             var scene=SceneManager.GetSceneByName("bunker_2");
             if(!scene.IsValid() || !scene.isLoaded){LeaveHideout();return;}
             string warning=conflict??Plugin.SceneWarning;
-            if(warning!=null){
+            if(warning!=null && warning!=ReleaseGuard.Extension){
                 if(!notified)NotifyConflict(warning);
                 return;
             }
-            var shell=FindShell(scene);
-            if(preparing!=null && !preparing.IsShell(shell))CancelPreparation();
+            FarmLayout layout=default;
+            if(provider!=null || warning==ReleaseGuard.Extension){
+                var fallback=Style(scene);
+                if(fallback==null || !fallback.gameObject.activeInHierarchy){LeaveHideout();return;}
+                layout=annexFailed ? new(FarmPlace.Conflict,fallback) :
+                    provider?.Resolve(scene,fallback)??new(FarmPlace.Unavailable,fallback);
+                if(provider?.RaidCopy==true || OtherWorld()){LeaveHideout();return;}
+            }
+            if(layout.Place==FarmPlace.Corridor)layout=new(FarmPlace.Corridor,FindShell(scene));
+            var shell=layout.Anchor;
+            if(room!=null){
+                if(room.Layout.Same(layout)){room.Poll();return;}
+                if(room.BusyForLayout){room.Poll();return;}
+                ResetRoom();stable=previous=0;return;
+            }
+            if(preparing!=null && !preparing.Layout.Same(layout))CancelPreparation();
             if(shell==null || !shell.gameObject.activeInHierarchy){
                 stable=previous=0;failed=false;return;
             }
             int id=shell.GetInstanceID();
             if(previous!=id){previous=id;failed=false;stable=0;}
             if(failed || ++stable<2)return;
+            if(!layout.Physical){
+                room=new Room(shell,layout);room.OpenBoardOnly();room.Poll();return;
+            }
             if(preparing==null){
-                preparing=new Room(shell);
+                preparing=new Room(shell,layout);
                 preparing.StartSurfaces();
             }
             if(stable<4 || preparing.Preparing)return;
-            // Other plugins may have loaded after us. Check the registry and
-            // existing room roots once, before touching a wall or gym prop.
-            conflict=Room.CheckLayout(scene,out var gym,out var style);
-            if(IL2CPPChainloader.Instance?.Plugins.ContainsKey(ReleaseGuard.ExtensionId)==true)
-                conflict=ReleaseGuard.Extension;
-            if(conflict!=null){
-                CancelPreparation();
-                Plugin.Journal.LogWarning("温室场景已停用。"+conflict);
-                NotifyConflict(conflict);return;
+            if(layout.Annex){
+                room=preparing;preparing=null;room.OpenAnnex();
+            }else{
+                conflict=Room.CheckLayout(scene,out var gym,out var roomStyle);
+                if(provider==null && IL2CPPChainloader.Instance?.Plugins.ContainsKey(ReleaseGuard.ExtensionId)==true)
+                    conflict=ReleaseGuard.Extension;
+                if(conflict!=null){
+                    CancelPreparation();
+                    Plugin.Journal.LogWarning("[Farm layout] "+conflict);
+                    if(conflict!=ReleaseGuard.Extension)NotifyConflict(conflict);
+                    return;
+                }
+                room=preparing;preparing=null;
+                room.Open(gym,roomStyle);
             }
-            room=preparing;preparing=null;
-            room.Open(gym,style);
+            Plugin.Journal.LogInfo("[Farm layout] active="+layout.Place+" scene="+scene.handle+" anchor="+id);
             room.Poll();
         }catch(Exception e){
             Plugin.Journal.LogError("温室场景初始化或更新失败，正在恢复原场景。请检查客户端资源和藏身处改造模组。"+e);
+            if(room?.Layout.Annex==true || preparing?.Layout.Annex==true)annexFailed=true;
             failed=true;checkAt=Time.unscaledTime+3;
             ResetRoom();
         }
@@ -178,7 +218,7 @@ public sealed class CorridorDriver : MonoBehaviour {
         old?.CancelSurfaces();
     }
     private void LeaveHideout(){
-        wall=null;previous=stable=0;failed=false;
+        wall=style=null;annexFailed=false;provider?.Forget();previous=stable=0;failed=false;
         if(room!=null || preparing!=null)ResetRoom();
     }
     private void ResetRoom(){
@@ -188,9 +228,9 @@ public sealed class CorridorDriver : MonoBehaviour {
         try{old?.Dispose();}catch(Exception e){Plugin.Journal.LogWarning("Scene disposal: "+e.Message);}
     }
     public void LateUpdate()=>MealInHands.Tick();
-    public void OnDisable(){MealInHands.Clear();TomatoPack.Clear();LeaveHideout();}
+    public void OnDisable(){MealInHands.Shutdown();TomatoPack.Clear();LeaveHideout();}
     public void OnDestroy(){
-        MealInHands.Clear();
+        MealInHands.Shutdown();
         TomatoPack.Clear();
         ResetRoom();
     }

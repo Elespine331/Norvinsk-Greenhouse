@@ -10,7 +10,7 @@ internal static class ReleaseGuard {
     internal const int TargetBuild=48982;
     internal const string ExtensionId="jrs.hideoutextensions";
     internal const string Duplicate="检测到多份温室客户端。请先退出游戏并备份，只在 BepInEx/plugins/NorvinskGreenhouse 保留一套客户端。";
-    internal const string Extension="Hideout Extensions 与温室共用健身区后墙。请先备份存档，参照卸载说明将两个模组分开安装。";
+    internal const string Extension="检测到未加载的 Hideout Extensions，已保留温室管理功能。";
     internal const string MissingPath="无法定位温室客户端。请将完整客户端安装到 BepInEx/plugins/NorvinskGreenhouse 后重启。";
 
     internal static int? ParseBuild(string fileVersion,string productVersion){
@@ -63,7 +63,7 @@ internal static class ReleaseGuard {
                     warn("温室客户端副本 "+path);
                 }else if(compare.Equals(name,"HideoutExtensions")){
                     extension=true;
-                    warn("Hideout Extensions "+path);
+                    if(!ids.Contains(ExtensionId))warn("Hideout Extensions "+path);
                 }else if(compare.Equals(name,"HideoutInteriors"))interiors=true;
                 else if(compare.Equals(name,"K9Companion"))k9=true;
             }
@@ -72,8 +72,7 @@ internal static class ReleaseGuard {
             return MissingPath;
         }
         if(interiors)warn("检测到 Hideout Interiors，建议保留健身区沙袋和地垫的原位，检查门口通行。");
-        if(k9)warn("检测到 K9 Companion，请核对其版本与扩建依赖。需要 Hideout Extensions 的版本无法与温室共用走廊。");
-        if(duplicate && extension)return Duplicate+" "+Extension;
-        return duplicate?Duplicate:extension?Extension:null;
+        if(k9)warn("检测到 K9 Companion，请核对其版本与扩建依赖。当前版本未验证 K9 的布局。");
+        return duplicate?Duplicate:extension && !ids.Contains(ExtensionId)?Extension:null;
     }
 }

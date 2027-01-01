@@ -16,12 +16,25 @@ internal sealed class ModelAssets {
     private long size;
     private float until;
     private bool complete;
-    internal Mesh Mesh;
+    internal Mesh Mesh,Bite;
+    internal Mesh[] Portions;
+
+    internal Mesh Mouthful(int k){
+        if(Bite==null){
+            Bite=MealBite.Create(k);
+            size+=Bite.vertexCount*96L;
+        }
+        return Bite;
+    }
     internal Material Skin;
     internal Texture2D Atlas,Normal,Surface,Contact;
 
     private static bool ValidOptional(Texture2D texture)=>ReferenceEquals(texture,null)||texture!=null;
-    private bool Alive=>complete && Mesh!=null && Skin!=null && Atlas!=null &&
+    private bool MountedParts(){
+        if(Portions!=null)foreach(var m in Portions)if(m==null)return false;
+        return true;
+    }
+    private bool Alive=>complete && Mesh!=null && MountedParts() && Skin!=null && Atlas!=null &&
         ValidOptional(Normal) && ValidOptional(Surface) && ValidOptional(Contact);
 
     internal static ModelAssets Take(Fit key){
@@ -33,7 +46,7 @@ internal sealed class ModelAssets {
             if(!item.Alive){item.Destroy();continue;}
             if(item.fit!=key){
                 // The tray atlas is itself fitted to the donor geometry.
-                if(key.Key is 2 or 3){item.Destroy();continue;}
+                if(key.Held || key.Key is 2 or 3){item.Destroy();continue;}
                 // A camera change can alter the basis (including handedness).
                 // Only reuse the maps and material, never a mismatched mesh.
                 Obj.Destroy(item.Mesh);
@@ -47,8 +60,12 @@ internal sealed class ModelAssets {
         // Conservative accounting: vertex attributes, 32-bit indices, RGBA with
         // mip chains and headroom. Not an estimate of the whole game's VRAM.
         static long Bytes(Texture2D t)=>t==null?0:6L*t.width*t.height;
-        Mesh.UploadMeshData(true);
-        size=65536L+64L*vertices+4L*indices+Bytes(Atlas)+Bytes(Normal)+Bytes(Surface)+Bytes(Contact);
+        if(Portions==null)Mesh.UploadMeshData(true);
+        size=65536L+Bytes(Atlas)+Bytes(Normal)+Bytes(Surface)+Bytes(Contact);
+        if(Portions==null)size+=64L*vertices+4L*indices;
+        if(Portions!=null){
+            foreach(var m in Portions)if(m!=null)size+=96L*m.vertexCount;
+        }
         complete=true;
     }
     private static void Remove(int i){
@@ -76,6 +93,11 @@ internal sealed class ModelAssets {
         while(Idle.Count>0)Drop(Idle.Count-1);
     }
     private void Destroy(){
+        if(Portions!=null){
+            foreach(var m in Portions)if(m!=null && m!=Mesh)Obj.Destroy(m);
+            Portions=null;
+        }
+        if(Bite!=null)Obj.Destroy(Bite);
         if(Mesh!=null)Obj.Destroy(Mesh);
         if(Skin!=null)Obj.Destroy(Skin);
         if(Atlas!=null)Obj.Destroy(Atlas);

@@ -19,7 +19,7 @@ docs=stage/'NorvinskGreenhouse'
 c=stage/'BepInEx/plugins/NorvinskGreenhouse'
 s=stage/'SPT_Runtime/user/mods/Norvinsk-Harvest'
 out=(rel if fresh else dev)/'dist'
-base='NorvinskGreenhouse-'+ver+'-r3-SPT5.0-EFT48982'
+base='NorvinskGreenhouse-'+ver+'-SPT5.0-EFT48982'
 assert (root/'Greenhouse/Greenhouse.csproj').is_file() and (root/'Greenhouse-Server/Harvest.csproj').is_file()
 assert surfaces.is_dir() and (game/'SPT_Runtime/SPTarkov.Server.Core.dll').is_file()
 def check_identity():
@@ -67,8 +67,8 @@ def bake_crops(sdk):
     overrides=checked(baker/'Overrides')
     if overrides.is_dir():command.append(str(overrides))
     subprocess.run(command,check=True,cwd=root,env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1'))
-    assert len(list((dest/'Full').glob('*.glb')))==165
-    assert len(list((dest/'Low').glob('*.glb')))==89
+    assert len(list((dest/'Full').glob('*.glb')))==245
+    assert len(list((dest/'Low').glob('*.glb')))==133
     assert len(list(dest.glob('*.rgba')))==4
 
 def runtime(sdk=None):
@@ -100,12 +100,12 @@ def runtime(sdk=None):
         stagefile(f,c/'Resources/Surfaces'/f.name)
     bake_crops(sdk or os.environ.get('GREENHOUSE_DOTNET','dotnet'))
     manifest([f for folder in (c,s) for f in folder.rglob('*') if f.is_file()],docs/'Runtime.sha256')
-    print('Runtime verified. 2 plugins, 2 configs, 75 room maps, 254 plant GLBs, 4 plant maps, JRS notice.')
+    print('Runtime verified. 2 plugins, 2 configs, 75 room maps, 378 plant GLBs, 4 plant maps, JRS notice.')
 def release():
     for path in ['README.md','README-en.md','LICENSE.md','NOTICES.md','Tools/Manage.ps1','Tools/Check-Saves.ps1']:
         stagefile(dev/path,docs/path)
     files=sorted(f for f in stage.rglob('*') if f.is_file())
-    assert len(files)==345,len(files)
+    assert len(files)==469,len(files)
     assert all(f.suffix.lower() in ('.ps1','.md','.json','.txt','.sha256','.dll','.rgba','.glb') for f in files)
     for line in (docs/'Runtime.sha256').read_text().splitlines():
         sig,path=line.split('  ')

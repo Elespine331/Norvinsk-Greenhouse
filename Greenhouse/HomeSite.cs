@@ -16,14 +16,19 @@ internal sealed partial class Room {
 
     private bool SiteSlotOpen(int slot)=>slot is >=0 and <6 && slot/2<tier;
 
-    private Vector3? SiteOccupant(){
-        // Keep the avatar's last position in the overview, never the moving camera.
+    // The door, aiming ray and crop hotkeys share one owner lookup, including
+    // during transitions when no first-person owner is registered yet.
+    private void FindWalker(){
         if(walker==null && Time.unscaledTime>=nextSiteOwner){
             nextSiteOwner=Time.unscaledTime+.35f;
             walker=Obj.FindObjectOfType<EFT.HideoutPlayerOwner>();
         }
+    }
+    private Vector3? SiteOccupant(){
+        // Keep the avatar's last position in the overview, never the moving camera.
+        FindWalker();
         var player=walker==null?null:walker.HideoutPlayer;
-        return player==null?null:player.Position;
+        return player==null?null:Layout.Local(player.Position);
     }
     private static bool NeedsExit(Vector3 p)=>Math.Abs(p.y)<2.35f && p.x>1.3f && p.x<13.85f &&
         p.z>TrackZ-.30f && p.z<20.95f;
@@ -46,7 +51,7 @@ internal sealed partial class Room {
     private void SiteSafety(){
         if(tier==3 && equipmentLevel==3)return;
         Vector3? at=SiteOccupant();
-        if(tier==0){
+        if(!Layout.Annex && tier==0){
             if(at is Vector3 p && NeedsExit(p))opened=true;
             else if(opened && !DoorOccupied())opened=false;
         }
@@ -57,12 +62,14 @@ internal sealed partial class Room {
         equipmentLevel=safe;
     }
     private void InitializeSite(){
-        // Fittings builds the leaf in its parked position. Set the initial
-        // collider before the first physics sync, without crossing the avatar.
-        opened=SiteOccupant() is Vector3 p && NeedsExit(p);
-        slide=opened?1:0;
-        door.position=new(7.30f+slide*1.34f,0,TrackZ);
-        doorSeal=Label("reserve",new(0,.807f,-.0368f),.48f,.144f,false,door).gameObject;
+        if(!Layout.Annex){
+            // Fittings builds the leaf in its parked position. Set the initial
+            // collider before the first physics sync, without crossing the avatar.
+            opened=SiteOccupant() is Vector3 p && NeedsExit(p);
+            slide=opened?1:0;
+            door.position=new(7.30f+slide*1.34f,0,TrackZ);
+            doorSeal=Label("reserve",new(0,.807f,-.0368f),.48f,.144f,false,door).gameObject;
+        }
         foreach(var l in lights)if(l.name=="GH working light")
             soilWorkLights[l.transform.position.x<7?0:1]=l;
         foreach(var r in lamps)if(r.name=="GH grow tubes")
@@ -99,15 +106,16 @@ internal sealed partial class Room {
     private void ApplySiteLevel(int level){
         if(level is <0 or >3)level=0;
         if(tier==level)return;
+        if(!Layout.Physical){tier=level;return;}
         bool installing=tier==0 && level>0;
         tier=level;
-        if(installing)opened=true;
-        if(bedFocus>=0 && !SiteSlotOpen(bedFocus))HideBedAction();
+        if(installing && !Layout.Annex)opened=true;
+        if(bedFocus>=OutsideSwitch || (bedFocus>=0 && !SiteSlotOpen(bedFocus)))HideBedAction();
         for(int i=0;i<bedPoints.Length;i++){
             var zone=bedPoints[i]?.Zone;
-            if(zone!=null)zone.gameObject.SetActive(SiteSlotOpen(i));
+            if(zone!=null)zone.gameObject.SetActive(PointActive(i));
         }
-        doorSeal.SetActive(tier==0);
+        if(doorSeal!=null)doorSeal.SetActive(tier==0);
         reserveBed.SetActive(tier<2);
         UpdateBedPower(bedPower);
         SiteSafety();

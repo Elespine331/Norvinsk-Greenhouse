@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>NorvinskGreenhouse</AssemblyName>
-    <Version>0.10.7</Version>
+    <Version>1.0.0</Version>
     <Authors>Norvinsk Greenhouse</Authors>
     <Product>Norvinsk Greenhouse</Product>
     <DebugType>none</DebugType>
@@ -22,6 +22,9 @@
     <EmbeddedResource Include="Foundry\Produce08\RawPotato.ghp" LogicalName="Greenhouse.RawPotato" />
     <EmbeddedResource Include="Foundry\Produce08\GoldGranules.ghp" LogicalName="Greenhouse.GoldGranules" />
     <EmbeddedResource Include="Foundry\Produce08\Borscht.ghp" LogicalName="Greenhouse.Borscht" />
+    <EmbeddedResource Include="Foundry\Produce08\Harvest13.ghp" LogicalName="Greenhouse.Harvest13" />
+    <EmbeddedResource Include="Foundry\Produce08\Meals.ghm" LogicalName="Greenhouse.Meals" />
+    <EmbeddedResource Include="Foundry\PlantBadge.png" LogicalName="Greenhouse.PlantBadge" />
     <EmbeddedResource Include="Foundry\SeedLabels.ghl" LogicalName="Greenhouse.SeedLabels" />
     <Reference Include="$(Interop)\Cinemachine.dll" Private="false"/>
     <Reference Include="$(Interop)\Comfort.dll" Private="false"/>

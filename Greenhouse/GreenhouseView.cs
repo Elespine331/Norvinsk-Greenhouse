@@ -12,7 +12,7 @@ internal sealed partial class Room {
     private HideoutScreenRear cameraRear,restoreMap;
     private bool viewFailed;
     private void PrepareBedView(){
-        if(bedCamera!=null || viewFailed)return;
+        if(!Layout.Physical || bedCamera!=null || viewFailed)return;
         var view=new GameObject("Greenhouse area view");
         view.SetActive(false);
         view.transform.SetParent(root.transform,false);
@@ -28,17 +28,12 @@ internal sealed partial class Room {
     private void ShowBedView(){
         if(bedCamera==null || viewFailed)return;
         try{
-            // Preserve the location on first-person entry. Place the target in
-            // the left half of the 16:9 safe area, clear of the controls.
-            var at=bedCamera.transform;
-            (Vector3 eye,float yaw,float pitch)=tier==0 ? (new Vector3(6.83f,1.63f,11.24f),28f,12f) :
-                benchPage && tier==3 && equipmentLevel==3 ? (new Vector3(10.39f,1.69f,13.76f),39f,14f) : highlighted switch{
-                4 when tier==3 && equipmentLevel==3 => (new Vector3(7.56f,1.71f,16.82f),-27f,15f),
-                5 when tier==3 && equipmentLevel==3 => (new Vector3(7.08f,1.61f,16.81f),73f,16f),
-                2 or 3 => (new Vector3(8.02f,1.74f,13.84f),47f,17f),
-                _ => (new Vector3(6.83f,1.74f,13.86f),-9f,17f)
-            };
-            at.SetPositionAndRotation(eye,Quaternion.Euler(pitch,yaw,0));
+            // Only the sealed corridor needs an exterior view. All built plots and
+            // the propagation tab share the original default greenhouse framing.
+            bool outside=tier==0&&!Layout.Annex;
+            var eye=outside?new Vector3(6.83f,1.63f,11.24f):new Vector3(6.83f,1.74f,13.86f);
+            var rotation=outside?Quaternion.Euler(12f,28f,0):Quaternion.Euler(17f,-9f,0);
+            bedCamera.transform.SetPositionAndRotation(Layout.World(eye),rotation);
             bedCamera.gameObject.SetActive(true);
             restoreMap=null;cameraRear=screen._hideoutRear;
             cameraRear.FadeAreaIconsContainer(true);

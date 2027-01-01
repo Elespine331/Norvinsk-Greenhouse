@@ -45,7 +45,7 @@ internal sealed partial class Room {
         ApplySiteLevel(c.level);
         buildPage=benchPage=false;
         goldPreview=null;revealRecipe=null;
-        if(!Unlocked(highlighted))highlighted=focused=0;
+        if(!Unlocked(focused))focused=0;
         if(BoardOpen)ShowBedView();
         if(complete)BuildHint(Ui.Built(tier));
     }
@@ -56,6 +56,7 @@ internal sealed partial class Room {
     }
     private void OpenConstruction(){
         if(!BoardOpen||BoardBusy||bedside!=null)return;
+        InvalidateRows(menu);
         benchPage=false;buildPage=true;tipUntil=0;
         goldPreview=null;revealRecipe=null;askSeed=null;confirm=null;
         nextBedUpdate=nextUiUpdate=0;
@@ -253,7 +254,7 @@ internal sealed partial class Room {
                 v.Progress.fillAmount=fraction;
             }
         }
-        string note=Time.unscaledTime<tipUntil?notice:status;
+        string note=Time.unscaledTime<tipUntil?notice:!Layout.Physical?Layout.Note:status;
         if(n.Note.text!=note)n.Note.text=note;
     }
 

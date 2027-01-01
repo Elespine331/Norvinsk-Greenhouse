@@ -15,7 +15,8 @@ internal sealed record KitchenPlan(string Number, string Product, int Level, int
 {
     internal bool Bench { get; init; }
     internal bool Retired => Number is "302" or "303";
-    internal bool AcceptsBothGrades => Number is "201" or "202" or "203" or "204" or "205" or "206" or "207" or "304" or "306";
+    internal bool AcceptsBothGrades => Number is "201" or "202" or "203" or "204" or "205" or "206" or "207"
+        or "208" or "209" or "210" or "211" or "304" or "306";
     internal HideoutAreas Area => Bench ? HideoutAreas.Gym : HideoutAreas.Kitchen;
     internal MongoId Id { get; } = new("676900000000000000000" + Number);
 }
@@ -30,14 +31,21 @@ internal static class KitchenRecipes
     private const string Peas = "57347d692459774491567cf1";
     private const string Sausage = "635a758bfefc88a93f021b8a";
     private const string CannedBeef = "57347d7224597744596b4e72";
+    private const string CondensedMilk = "5734773724597737fd047c14";
 
     private static string Crop(int index, bool selected = false) => Produce.Food(index, selected);
     // Match only a dish's ingredient slots. Never change the template of the
     // actual stash item handed to SPT, or treat a raw potato as a baked one.
     private static readonly Dictionary<MongoId, MongoId> OrdinaryByChoice = Enumerable.Range(0, Produce.Count)
         .ToDictionary(i => (MongoId)Crop(i, true), i => (MongoId)Crop(i));
-    internal static MongoId Ingredient(KitchenPlan plan, MongoId template) =>
-        plan.AcceptsBothGrades && OrdinaryByChoice.TryGetValue(template, out var ordinary) ? ordinary : template;
+    private static readonly MongoId ChoicePotato = Crop(3, true);
+
+    internal static MongoId Ingredient(KitchenPlan plan, MongoId template)
+    {
+        // Only the garlic skillet can take a choice potato in its raw potato slot.
+        if (plan.Number == "208" && template == ChoicePotato) return Produce.RawPotato;
+        return plan.AcceptsBothGrades && OrdinaryByChoice.TryGetValue(template, out var ordinary) ? ordinary : template;
+    }
 
     internal static readonly KitchenPlan[] Plans =
     [
@@ -48,6 +56,10 @@ internal static class KitchenRecipes
         new("205", KitchenCatalog.Cabbage, 2, 24, 3, Crop(2), Crop(5), Sausage),
         new("206", KitchenCatalog.Stew, 3, 32, 3, Crop(3), Crop(4), Crop(5), CannedBeef),
         new("207", KitchenCatalog.Borscht, 3, 40, 3, Crop(1), Crop(2), Crop(6), CannedBeef),
+        new("208", KitchenCatalog.Potatoes, 1, 14, 3, Produce.RawPotato, Crop(9), Crop(5)),
+        new("209", KitchenCatalog.Pickles, 1, 12, 2, Crop(10), Crop(8), Crop(6)),
+        new("210", KitchenCatalog.Lecho, 2, 24, 3, Crop(11), Crop(0), Crop(5)),
+        new("211", KitchenCatalog.Dessert, 3, 10, 2, Crop(12), CondensedMilk),
         new("304", KitchenCatalog.Beets, 2, 16, 2, Crop(1), Produce.RawPotato, Peas),
         new("306", KitchenCatalog.Stew, 3, 32, 3, Produce.RawPotato, Crop(4), Crop(5), CannedBeef),
         // Existing crafts still need their original recipe for timing and collection.

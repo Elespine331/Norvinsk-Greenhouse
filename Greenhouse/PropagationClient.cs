@@ -5,14 +5,13 @@ namespace GreenhouseLab;
 
 internal sealed partial class Room {
     private sealed record BenchLot(int crop,string recipe,int count,int minutes,int have,long started,int elapsed,int total,bool ready,bool interrupted);
-    private static readonly string[] benchIds=new[]{411,403,404,405,406,407,408,409,412}
-        .Select(n=>"676900000000000000000"+n).ToArray();
+    private static readonly string[] benchIds=Enumerable.Range(0,FarmSpecies.Count).Select(FarmSpecies.BenchId).ToArray();
     private static bool ValidBench(BenchLot[] rows){
-        if(rows==null)return true; // Previously released bed-only service.
-        if(rows.Length!=benchIds.Length)return false;
+        if(rows?.Length!=benchIds.Length)return false;
         for(int i=0;i<rows.Length;i++){
             var row=rows[i];
-            if(row==null||row.crop!=i||row.recipe!=benchIds[i]||row.count is <1 or >6||
+            if(row==null||row.crop!=i||row.recipe!=benchIds[i]||row.count!=FarmSpecies.SeedCount(i)||
+               row.minutes<=0||row.have< -1||
                row.started<0||row.total<0||row.elapsed<0||row.ready&&(row.started==0||row.interrupted))return false;
         }
         return true;
@@ -28,15 +27,15 @@ internal sealed partial class Room {
     private void SwitchDesk(bool bench){
         if(!BoardOpen||BoardBusy)return;
         if(bench && tier!=3){BoardNotice(Ui.BenchLevel);return;}
-        buildPage=false;
+        InvalidateRows(menu);
+        buildPage=false;revealRecipe=null;
         nextUiUpdate=0;
         tipUntil=0;askSeed=null;confirm=null;
         goldPreview=null;benchPage=bench;nextBedUpdate=0;
-        ShowBedView();
         Info("Overview tab "+(bench?"bench":"plots"));
     }
     private void BenchAction(int index,bool collect){
-        if(!BoardOpen||!benchPage||tier!=3||BoardBusy||state?.bench?.Length!=9)return;
+        if(!BoardOpen||!benchPage||tier!=3||BoardBusy||state==null||(uint)index>=FarmSpecies.Count)return;
         var row=state.bench[index];
         if(row.crop!=index||collect!=row.ready)return;
         if(!collect && (row.have<1||!state.power||state.bench.Any(x=>x.started>0)))return;
@@ -45,7 +44,7 @@ internal sealed partial class Room {
     }
     private void ApplyBenchOrder(){
         var seen=benchOrder;benchOrder=null;
-        if(!BoardOpen||!benchPage||tier!=3||seen==null||state.bench?.Length!=9)return;
+        if(!BoardOpen||!benchPage||tier!=3||seen==null)return;
         var current=state.bench[seen.crop];
         if(state.result!="ok"||current.crop!=seen.crop||current.recipe!=seen.recipe||
            seen.started!=current.started||seen.ready!=current.ready){
@@ -83,7 +82,7 @@ internal sealed partial class Room {
     }
     // A server receipt is authoritative. Never re-submit a take on a delayed reply.
     private void ReconcileBench(){
-        if(benchTake==null || native!=null || state.bench?.Length!=9 || garden==null)return;
+        if(benchTake==null || native!=null || garden==null)return;
         var lot=state.bench[benchTake.crop];
         if(lot.recipe!=benchTake.recipe || lot.started>0 && lot.started!=benchTake.started){
             benchTake=null;return;

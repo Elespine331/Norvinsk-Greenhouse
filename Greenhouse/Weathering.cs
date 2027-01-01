@@ -32,6 +32,12 @@ internal sealed partial class Room {
         var shadow=SoftMask();
         var groups=new Dictionary<(string Name,bool Door),HardwareBatch>();
         void Place(string id,float x,float y,float z,float w,float h,bool mirror=false,bool slide=false,bool flat=false,bool reverse=false){
+            // Stop stains before the open east end of the new backing.
+            if(Layout.Annex && !flat && !slide && z>=16.23f && x+w*.5f>12.44f){
+                float left=x-w*.5f;
+                if(left>=12.44f)return;
+                w=12.44f-left;x=left+w*.5f;
+            }
             // Do not bridge the open hydroponics bulkhead with old stains.
             if(!flat&&!slide&&z>=16.23f && x-w*.5f<7.94f && x+w*.5f>6.66f){
                 float left=x-w*.5f,endX=x+w*.5f;
@@ -86,10 +92,10 @@ internal sealed partial class Room {
         Place("wash",4.592f,.004f,16.135f,.493f,.416f,flat:true);
         Place("contact",4.592f,.005f,16.211f,.282f,.267f,flat:true);
         Place("wash",7.3f,.004f,14.021f,2.87f,1.99f,flat:true);
-        if(doorsSkin==null)Place("patina",7.474f,.112f,16.30f,.861f,.206f);
-        if(doorsSkin==null)Place("patina",6.93f,1.151f,16.30f,.513f,.107f,true);
+        if(!Layout.Annex && doorsSkin==null)Place("patina",7.474f,.112f,16.30f,.861f,.206f);
+        if(!Layout.Annex && doorsSkin==null)Place("patina",6.93f,1.151f,16.30f,.513f,.107f,true);
         if(pressureSkin==null)Place("patina",4.592f,1.067f,16.024f,.532f,.083f,true);
-        if(doorsSkin==null)foreach(int side in new[]{-1,1}){
+        if(!Layout.Annex && doorsSkin==null)foreach(int side in new[]{-1,1}){
             Place("patina",.11f,.127f,side*.038f,.98f,.22f,side>0,true,false,side>0);
             Place("patina",-.358f,1.16f,side*.038f,.522f,.108f,side<0,true,false,side>0);
         }

@@ -8,14 +8,14 @@ using Obj=UnityEngine.Object;
 namespace GreenhouseLab;
 
 internal sealed partial class Room {
-    private static readonly Vector3 PlantIconPoint=new(7.3f,1f,15.6f);
+    private Vector3 PlantIconPoint=>Layout.World(new(7.3f,1f,15.6f));
     private AreaWorldPanel greenhousePin,plantDisplaySource;
     private Transform greenhousePinLayer;
     private HideoutScreenRear plantDisplayRear;
     private Il2CppSystem.Action<AreaPanel> greenhouseSelected;
     private float retryPinAt,findPlantSourceAt,refreshPinAt,settlePinUntil;
     private bool plantHover,pinVisible;
-    private int pinTier;
+    private int pinTier,pinWidth,pinHeight;
     private Vector3 pinPosition;
     private static Room plantPanelOwner;
     private static bool? plantHoverInstalled;
@@ -104,9 +104,7 @@ internal sealed partial class Room {
         if(image!=null && sprite!=null && image.sprite!=sprite){
             image.sprite=sprite;image.preserveAspect=true;
         }
-        var bg=icon.BackgroundImage;
-        var face=hasRipe?icon._readyToPerformSprite:icon._defaultSprite;
-        if(bg!=null && face!=null && bg.sprite!=face)bg.sprite=face;
+        DrawPlantProduction(icon,panel==greenhousePin||panel==nativeRail);
         var level=icon._currentAreaLevel;
         if(level!=null){
             var value=tier.ToString("D2");
@@ -133,10 +131,9 @@ internal sealed partial class Room {
         }catch(Exception e){Info("Overview greenhouse click: "+e.GetBaseException().Message);}
     }
 
-    // Match the client's viewport-to-screen mapping, including render scaling.
-    // The standard camera can place the entire north wing above the top edge.
-    // Inset continuously instead of hopping between gaps in neighboring icons.
-    private static bool ProjectPlantPin(out Vector3 pos){
+    // Pass the actual projection, even outside the viewport. AreaWorldPanel
+    // owns the edge limits, off-screen transition and return animation.
+    private bool ProjectPlantPin(out Vector3 pos){
         pos=default;
         var camera=CameraManager.Instance?.Camera;
         if(camera==null)return false;
@@ -144,11 +141,9 @@ internal sealed partial class Room {
         if(v.z<=0 || !float.IsFinite(v.z) || !float.IsFinite(v.x) || !float.IsFinite(v.y))return false;
         float w=Screen.width,h=Screen.height;
         if(w<=0 || h<=0)return false;
-        float scale=Math.Min(w/1920f,h/1080f);
-        pos=new Vector3(Math.Clamp(v.x*w,150*scale,w-100*scale),
-            Math.Clamp(v.y*h,188*scale,h-102*scale),
-            Vector3.Distance(camera.transform.position,PlantIconPoint));
-        return true;
+        float distance=Vector3.Distance(camera.transform.position,PlantIconPoint);
+        pos=new Vector3(v.x*w,v.y*h,distance);
+        return float.IsFinite(pos.x) && float.IsFinite(pos.y) && float.IsFinite(distance);
     }
 
     private bool HidePlantPin(){
@@ -161,7 +156,7 @@ internal sealed partial class Room {
     }
     private bool TickGreenhousePin(bool visible){
         try{
-            if(!visible || screen==null)return HidePlantPin();
+            if(!Layout.Physical || !visible || screen==null)return HidePlantPin();
             var rear=screen._hideoutRear;
             if(rear==null || rear._firstPerson || !rear.isActiveAndEnabled)return HidePlantPin();
             var layer=rear._areaIconsContainer;
@@ -185,6 +180,7 @@ internal sealed partial class Room {
                 greenhousePin.name="Greenhouse world panel";
                 greenhouseSelected=(System.Action<AreaPanel>)SelectPlantPin;
                 greenhousePin.Show(data,greenhouseSelected);
+                Layout.LockIcon?.Invoke(greenhousePin.gameObject,Ui.FixedLocation);
                 settlePinUntil=now+.6f;
                 Info($"Overview native greenhouse pin at {PlantIconPoint} projected={pos}");
             }
@@ -201,9 +197,9 @@ internal sealed partial class Room {
                 DressPlantPanel(greenhousePin);
                 pinTier=tier;refreshPinAt=now+(now<settlePinUntil ? .06f : .4f);
             }
-            if(!pinVisible || (pos-pinPosition).sqrMagnitude>.0025f){
+            if(!pinVisible || (pos-pinPosition).sqrMagnitude>.0025f || pinWidth!=Screen.width || pinHeight!=Screen.height){
                 greenhousePin.SetPosition(pos);
-                pinPosition=pos;pinVisible=true;
+                pinPosition=pos;pinWidth=Screen.width;pinHeight=Screen.height;pinVisible=true;
             }
             return true;
         }catch(Exception e){

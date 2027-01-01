@@ -5,6 +5,23 @@ using N=EFT.Communications;
 using SPTushonka.Common.Http;
 namespace GreenhouseLab;
 
+// Build once from the shared species table. The selector, response checks and
+// native Gym filter must agree on each exact recipe, including legacy tomato IDs.
+internal static class PlantOptions {
+    internal const int SoilSlots=4;
+    internal static readonly int[][] Crops=new int[FarmSpecies.Slots][];
+    internal static readonly Dictionary<(int Slot,int Crop,int Batch),(string Recipe,string Gold)> Plans=new();
+    static PlantOptions(){
+        for(int slot=0;slot<Crops.Length;slot++){
+            Crops[slot]=Enumerable.Range(0,FarmSpecies.Count).Where(c=>FarmSpecies.Supports(c,slot)).ToArray();
+            foreach(int crop in Crops[slot])
+                for(int batch=1;batch<=FarmSpecies.Batches(crop);batch++)
+                    Plans.Add((slot,crop,batch),(FarmSpecies.PlantId(slot,crop,batch),
+                        FarmSpecies.Hydro(slot)?null:FarmSpecies.PlantId(slot,crop,batch,true)));
+        }
+    }
+}
+
 internal sealed partial class Room {
     private sealed record View(int slot,int crop,int next,int batch,string recipe,long started,int elapsed,int total,bool tended,bool ready,bool legacyPotato,
         bool gold,int units,int choice,int savedUnits,int savedChoice,int packets);
@@ -16,7 +33,7 @@ internal sealed partial class Room {
     private const string Route="/norvinsk/bed01";
     private Task<string> request;
     private string pending,waiting;
-    private float nextBedUpdate,confirmUntil,finishTimeout;
+    private float nextBedUpdate,confirmUntil,finishTimeout,requestUntil;
     private (int slot,int crop,int batch,long started,bool seeds)? confirm;
     private bool seedPick,firstScan=true;
     private (int slot,string command)? queuedCheck;
@@ -24,9 +41,10 @@ internal sealed partial class Room {
     private CursorLockMode oldCursor;
     private EFT.UI.HandoverItemsWindow handover;
     private float findWindowUntil;
+    private bool searchedPicker;
     // A take RPC can fail locally after the server has already placed the goods.
     // Reconcile the native completed list from a later snapshot, never repeat the payout.
-    private readonly View[] pendingTakes=new View[6];
+    private readonly View[] pendingTakes=new View[FarmSpecies.Slots];
     private void ReconcileTakes(){
         if(garden==null)return;
         foreach(var sent in pendingTakes){
@@ -55,8 +73,15 @@ internal sealed partial class Room {
     }
     private bool PickingSupplies(){
         if(!selecting)return false;
-        if(handover==null&&!delegated && Time.unscaledTime<findWindowUntil)
-            handover=EFT.UI.ItemUiContext.Instance?.HandoverItemsWindow ?? UnityEngine.Object.FindObjectOfType<EFT.UI.HandoverItemsWindow>();
+        if(handover==null&&!delegated && Time.unscaledTime<findWindowUntil){
+            handover=EFT.UI.ItemUiContext.Instance?.HandoverItemsWindow;
+            // Context registration may lag by a frame. Try a scene fallback
+            // only once per handover, never once per frame while waiting.
+            if(handover==null && !searchedPicker){
+                searchedPicker=true;
+                handover=UnityEngine.Object.FindObjectOfType<EFT.UI.HandoverItemsWindow>();
+            }
+        }
         if(panelPicker && handover!=null && handover.isActiveAndEnabled){
             findWindowUntil=0;
             return true;
@@ -97,6 +122,7 @@ internal sealed partial class Room {
         pending=command;
         var body=JsonSerializer.Serialize(new {action=command is "change" or "board" or "bench"?"check":command,slot=target,panel=BoardOpen,uiLanguage=Ui.Language,
                                    recipe=bed?.recipe??"",started=bed?.started??0L});
+        requestUntil=Time.unscaledTime+25;
         request=RequestHandler.PostJsonAsync(Route,body);
     }
     private long operationSerial;
@@ -112,13 +138,46 @@ internal sealed partial class Room {
         if(!syncWarning)Plugin.Journal.LogWarning("Greenhouse sync failed. Check the server mod and version. "+error.GetBaseException().Message);
         syncWarning=true;
         if(pending!="info"||waiting!=null)BedHint(Ui.Sync);
+        ++operationSerial;
         request=null;waiting=null;queuedCheck=null;confirm=null;panelOrder=null;benchOrder=null;ReleasePicker();
         nextBedUpdate=Time.unscaledTime+(benchTake!=null||pendingTakes.Any(v=>v!=null)?2:20);
+    }
+    private static bool ValidSnapshot(Snapshot value){
+        if(value?.beds?.Length!=FarmSpecies.Slots || !ValidSite(value.build) || !ValidBench(value.bench) ||
+           value.schemes?.Length!=PlantOptions.Plans.Count || value.goldStock<0 ||
+           value.stock is {} counts && (counts.Length!=WaterStock+1 || counts.Any(n=>n<0)))return false;
+        // Allow the server to reorder plans. Reject a duplicate that could mask
+        // a missing slot or a mismatched regular / G-02 production.
+        var seen=new HashSet<string>(value.schemes.Length,StringComparer.Ordinal);
+        foreach(var p in value.schemes)
+            if(p==null || !PlantOptions.Plans.TryGetValue((p.slot,p.crop,p.batch),out var plan) ||
+               p.recipe!=plan.Recipe || p.goldRecipe!=plan.Gold || p.units<1 || !seen.Add(p.recipe))return false;
+        for(int i=0;i<value.beds.Length;i++){
+            var v=value.beds[i];
+            if(v==null || v.slot!=i || v.started<0 || v.elapsed<0 || v.total<0)return false;
+            if(v.batch==0){
+                if(v.gold || v.tended || v.ready || !string.IsNullOrEmpty(v.recipe))return false;
+                if(v.next==1 ? v.crop!=-1 : !PlantOptions.Plans.ContainsKey((i,v.crop,v.next)))return false;
+            }else if(v.next!=v.batch || !PlantOptions.Plans.TryGetValue((i,v.crop,v.batch),out var active) ||
+                     string.IsNullOrEmpty(v.recipe) || v.recipe!=(v.gold?active.Gold:active.Recipe) ||
+                     v.units<1 || v.savedUnits!=v.units-1 || v.packets!=FarmSpecies.SeedCount(v.crop) ||
+                     v.choice<0 || v.choice>v.units || v.savedChoice<0 || v.savedChoice>v.savedUnits)return false;
+        }
+        return true;
     }
     private void TickBeds(){
         try{
             float now=Time.unscaledTime;
             if(selecting)return;
+            // Only reconcile a stalled production, never re-submit it. Time
+            // spent in the handover window is excluded by PickingSupplies.
+            if(native!=null && !native.IsCompleted && now>finishTimeout){
+                ++operationSerial;
+                native=null;
+                nextBedUpdate=now;
+                finishTimeout=now+2;
+                Info("Native production acknowledgement timed out, reconciling");
+            }
             if(native!=null && native.IsCompleted){
                 var done=native;native=null;
                 if(benchTake!=null)nextBedUpdate=now;
@@ -133,12 +192,13 @@ internal sealed partial class Room {
                 else if(now>=nextBedUpdate)BedQuery("info");
                 return;
             }
-            if(!request.IsCompleted)return;
+            if(!request.IsCompleted){
+                if(now>requestUntil)BedFailure(new TimeoutException("No hideout snapshot"));
+                return;
+            }
             var query=request;request=null;
             var value=JsonSerializer.Deserialize<Snapshot>(query.GetAwaiter().GetResult());
-            if(value?.beds?.Length!=6 || !ValidSite(value.build) || value.schemes?.Length!=39 || !ValidBench(value.bench) ||
-               value.beds.Where((v,i)=>v==null||v.slot!=i||v.crop< -1||v.crop>8||v.next<1||v.next>3||
-                  v.batch<0||v.batch>3||v.batch>0&&v.crop<0).Any())
+            if(!ValidSnapshot(value))
                 throw new InvalidDataException("Unexpected greenhouse data. Check that both mods are the same version.");
             syncWarning=false;
             var cmd=pending;
@@ -153,7 +213,12 @@ internal sealed partial class Room {
             if(state.bench!=null)foreach(var lot in state.bench)
                 if(lot.started>0 && !lot.ready)nextBedUpdate=Math.Min(nextBedUpdate,now+Math.Clamp(lot.total-lot.elapsed,1,10));
             foreach(var v in state.beds)DrawBed(v);
-            if(firstScan){firstScan=false;FindGarden();}
+            // The native production controller can arrive after the first
+            // snapshot. Retry on existing data arrivals, never per frame.
+            if(firstScan||garden==null&&plantBadge.HasOrder&&
+               (home!=null||Comfort.Common.Singleton<HideoutRepresentation>.Instantiated)){
+                firstScan=false;FindGarden();
+            }
             ReconcileTakes();
             ReconcileBench();
             if(waiting=="build"){
@@ -200,7 +265,7 @@ internal sealed partial class Room {
     private static string Receipt(View lot,bool seeds){
         int c=lot.crop, count=seeds?lot.savedUnits:lot.units, special=seeds?lot.savedChoice:lot.choice;
         var note=count==0?"":Ui.Yield(count)+(special>0?Ui.Selected(special):"");
-        if(seeds)note+=(count>0?" + ":"")+(c==3?Ui.Tubers(lot.packets):c==5?Ui.Sets(lot.packets):Ui.Packets(lot.packets));
+        if(seeds)note+=(count>0?" + ":"")+Ui.PlantingStock(c,lot.packets);
         return note;
     }
     private string TimeLeft(){
@@ -218,23 +283,29 @@ internal sealed partial class Room {
     private void ActOnBed(string command,bool remote=false,bool gold=false){
         if(!Unlocked(target)){BedHint(Ui.UpgradeFirst);return;}
         bool seeds=command=="checkSeed";
+        int c=selection[target];
+        var options=PlantOptions.Crops[target];
+        int current=Array.IndexOf(options,c);
+        if(current<0 || bed.crop>=0 && c!=bed.crop){confirm=null;BedHint(Ui.PlotChanged);return;}
+        string crop=CropLabel(c);
         if(command=="change"){
             confirm=null;
-            if(target>=4||bed.batch!=0||bed.next!=1){
-                BedHint(CropLabel(selection[target])+Ui.OnlyEmpty);return;
+            if(options.Length==1 || bed.batch!=0 || bed.next!=1){
+                BedHint(crop+Ui.OnlyEmpty);return;
             }
-            selection[target]=(selection[target]+1)%7;
+            selection[target]=options[(current+1)%options.Length];
             BedHint(CropLabel(selection[target])+Ui.CycleControls);return;
         }
-        int c=selection[target];
-        string crop=CropLabel(c);
         if(bed.batch==0){
             if(seeds){BedHint(Ui.SeedControls);return;}
-            if(!running||!state.power){BedHint(Ui.StartGenerator);return;}
-            if(target>=4&&!state.hydro){BedHint(Ui.HydroFilter);return;}
+            // In an HE menu-only layout the local lighting controller never
+            // runs. The fresh server power check still applies to every order.
+            if(!state.power || Layout.Physical && !running){BedHint(Ui.StartGenerator);return;}
+            if(FarmSpecies.Hydro(target)&&!state.hydro){BedHint(Ui.HydroFilter);return;}
             if(!remote && !Confirmed(false)){
-                BedHint((bed.next==1?Ui.FirstInputs(crop,target<4?Ui.Soil:Ui.Solution)
-                    :Ui.MoreInputs(crop,target<4?Ui.Soil:Ui.Solution))+(bed.next==1&&target<4?Ui.Change:""));
+                string medium=FarmSpecies.Hydro(target)?Ui.Solution:Ui.Soil;
+                BedHint(bed.next==1?Ui.FirstInputs(SeedLabel(c),medium)+(options.Length>1?Ui.Change:"")
+                    :Ui.MoreInputs(crop,medium));
                 return;
             }
             SowCrop(remote,gold);return;
@@ -250,6 +321,8 @@ internal sealed partial class Room {
         BedHint(Ui.Cycle(crop,bed.batch,TimeLeft())+(bed.tended?Ui.CareDone:Ui.CareAfter));
     }
     private bool FindGarden(){
+        if(home==null && Comfort.Common.Singleton<HideoutRepresentation>.Instantiated)
+            home=Comfort.Common.Singleton<HideoutRepresentation>.Instance;
         if(home==null)home=UnityEngine.Object.FindObjectOfType<EFT.TarkovApplication>()?._hideout;
         if(home?.ProductionController==null){Info("Bed: awaiting hideout");return false;}
         if(garden!=null)return SetCapacity();
@@ -258,29 +331,33 @@ internal sealed partial class Room {
             var list=home.ProductionController.GetAreaProducers(a);
             Info($"Bed: gym level {a.CurrentLevel}, producers {list?.Count??0}, registered {home.AreaSchemesByType(a.Template.Type)?.Count??0}");
             if(list==null)continue;
-            foreach(var p in list)if(p.Schemes!=null&&p.Schemes.ContainsKey("676700000000000000000081")){
-                garden=p;
+            foreach(var p in list)if(p.Schemes!=null&&p.Schemes.ContainsKey(PlantOptions.Plans[(0,0,1)].Recipe)){
+                garden=p;checkedSchemes=-1;soleGymProducer=list.Count==1;
+                checkGymAt=0;
                 Info($"Bed: native producer has {p.Schemes.Count} recipes; active {p.ProducingItems.Count}, ready {p.CompleteItemsCount}");return SetCapacity();
             }
         }
         return false;
     }
-    private int RecipeCount=>state.schemes.Length+state.schemes.Count(x=>x.goldRecipe!=null)+(state.bench?.Length??0)+3;
+    private static int RecipeCount=>GymFilter.RecipeCount;
+    private int checkedSchemes=-1;
+    private bool ownProducer,hasFarmPlans;
     private bool SetCapacity(){
-        // Lift the count only on a producer containing *exclusively* our own recipes.
-        // The server still authorizes each individual slot. No global skill changes.
-        if(state==null)return false;
-        int limit=state.bench?.Length==9?7:6;
-        bool shared=garden.Schemes.Count!=RecipeCount;
-        if(shared||garden.MaxProducingItems<limit){
-            if(!Enumerable.Range(1,3).All(i=>garden.Schemes.ContainsKey(HomeOrders.Id(i))) ||
-               !state.schemes.All(p=>garden.Schemes.ContainsKey(p.recipe) && (p.goldRecipe==null || garden.Schemes.ContainsKey(p.goldRecipe))) ||
-               limit==7 && !state.bench.All(p=>garden.Schemes.ContainsKey(p.recipe)))return false;
-            if(shared)return true; // Respect third-party limits without blocking collection.
+        // Confirm every ID on this producer before changing its limit or hiding
+        // its notification. Counts alone cannot distinguish third-party crafts.
+        if(state==null||garden?.Schemes==null)return false;
+        int count=garden.Schemes.Count;
+        if(checkedSchemes!=count){
+            hasFarmPlans=count>=RecipeCount && GymFilter.ContainsFarm(garden);
+            ownProducer=hasFarmPlans && count==RecipeCount;
+            checkedSchemes=count;
+        }
+        const int limit=FarmSpecies.Slots+1; // Six plots plus the propagation bench.
+        if(ownProducer && garden.MaxProducingItems<limit){
             garden.MaxProducingItems=limit;
             Info("Bed producer capacity="+garden.MaxProducingItems);
         }
-        return true;
+        return hasFarmPlans;
     }
     private bool Available(){
         if(!FindGarden()){BedHint(Ui.MissingPlans);return false;}
@@ -289,11 +366,11 @@ internal sealed partial class Room {
     }
     private void SowCrop(bool remote,bool gold){
         if(!Available())return;
-        var match=state.schemes.Single(x=>x.slot==target && x.crop==selection[target] && x.batch==bed.next);
-        if(gold && (!remote || match.goldRecipe==null || state.goldStock<1)){
+        if(!PlantOptions.Plans.TryGetValue((target,selection[target],bed.next),out var match)){BedHint(Ui.PlotChanged);return;}
+        if(gold && (!remote || match.Gold==null || state.goldStock<1)){
             BedHint(Ui.CheckGold);return;
         }
-        var plan=garden.Schemes[gold?match.goldRecipe:match.recipe].Cast<ProductionScheme>();
+        var plan=garden.Schemes[gold?match.Gold:match.Recipe].Cast<ProductionScheme>();
         home.RecalculatePlayerItems();
         // The gym has no recipe selection panel. Its UI does not normally populate
         // the requirement counters, so use the same test as a production view.
@@ -306,7 +383,7 @@ internal sealed partial class Room {
             if(item!=null && !item.Fulfilled)
                 missing.Add(item.TemplateId switch {
                     "5448fee04bdc2dbc018b4567"=>Ui.Water, "676700000000000000000075"=>Ui.Soil,
-                    "676800000000000000000091"=>Ui.Solution, "676900000000000000000502"=>Ui.Gold, _=>Ui.Stock(CropLabel(selection[target]))});
+                    "676800000000000000000091"=>Ui.Solution, "676900000000000000000502"=>Ui.Gold, _=>SeedLabel(selection[target])});
             Info($"Bed cost: {req.Type} enough={req.Fulfilled} have={item?.UserItemsCount}");
         }
         if(missing.Count>0){BedHint(Ui.Missing(string.Join(Ui.Language=="ch"?"、":", ",missing)));return;}
@@ -320,7 +397,7 @@ internal sealed partial class Room {
         waiting=operation;finishTimeout=Time.unscaledTime+14;nextBedUpdate=Time.unscaledTime+1;
         long serial=++operationSerial;
         var prod=garden;
-        submitted=false;panelPicker=remote;selecting=true;findWindowUntil=Time.unscaledTime+1.1f;
+        submitted=false;panelPicker=remote;selecting=true;searchedPicker=false;findWindowUntil=Time.unscaledTime+1.1f;
         goldPreview=null;
         BedHint(operation=="build"?Ui.Materials:gold?Ui.GoldHandIn:operation=="sow"?Ui.ChooseWater:Ui.ChooseStock);
         Il2CppSystem.Action start=(System.Action)(()=>{

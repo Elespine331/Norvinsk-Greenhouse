@@ -14,6 +14,10 @@ internal static class KitchenCatalog
     internal const string Cabbage = "676900000000000000000105";
     internal const string Stew = "676900000000000000000106";
     internal const string Borscht = "676900000000000000000107";
+    internal const string Potatoes = "676900000000000000000108";
+    internal const string Pickles = "676900000000000000000109";
+    internal const string Lecho = "676900000000000000000110";
+    internal const string Dessert = "676900000000000000000111";
 }
 
 public sealed partial class ProduceRegistration
@@ -29,7 +33,7 @@ public sealed partial class ProduceRegistration
                 "生菜、黄瓜、新鲜番茄和黑麦面包块。配料表上难得看不到防腐剂。吃完请记得，你还在塔科夫。"),
             ["en"] = Label("Greenhouse garden salad", "Salad",
                 "Lettuce, cucumber, fresh tomatoes and rye croutons. For once, there's not a single preservative on the ingredient list. When you're done, try to remember you're still in Tarkov."),
-            ["ru"] = Label("Салат из свежих овощей", "Салат",
+            ["ru"] = Label("Салат из свежих овощей", "Овощ. салат",
                 "Листья салата, огурцы, свежие помидоры и ржаные сухарики. Редкий случай, когда в составе не значатся консерванты. Когда доедите, не забудьте, что вы всё ещё в Таркове.")
         }),
         new(KitchenCatalog.Crackers, "gh_herring_crackers", 115_000, 1, .23, 44, 9, new()
@@ -65,7 +69,7 @@ public sealed partial class ProduceRegistration
                 "用煎香肠剩下的油炒洋葱和卷心菜，香到足以让人暂时忘记藏身处的空气过滤器还没换。锅底焦香的部分属于厨师。"),
             ["en"] = Label("Skillet cabbage with beef sausage", "Cabbage fry",
                 "Onions and cabbage fried in the fat left over from cooking the sausage. The smell alone makes you forget, briefly, that you still haven't changed the air filter in the Hideout. The crispy bits on the bottom of the pan belong to the cook."),
-            ["ru"] = Label("Жареная капуста с говяжьей колбасой", "Капуста",
+            ["ru"] = Label("Жареная капуста с говяжьей колбасой", "Кап. с колб.",
                 "На жире, оставшемся после жарки колбасы, подрумянили лук и капусту. Пахнет так, что на время забываешь про воздушный фильтр в убежище, который давно пора сменить. Всё, что прижарилось ко дну сковородки, принадлежит повару.")
         }),
         new(KitchenCatalog.Stew, "gh_beef_stew", 115_000, 2, .52, 78, 35, new()
@@ -85,7 +89,11 @@ public sealed partial class ProduceRegistration
                 "Beets and cabbage simmered with canned beef and finished with a handful of fresh dill. Halfway through the bowl you hear a thud upstairs. For a second you think the neighbors are moving furniture again."),
             ["ru"] = Label("Борщ по-норвински", "Борщ",
                 "Свёклу и капусту долго томили с говяжьей тушёнкой. Свежий укроп добавили в самом конце. Не успел ты съесть и полтарелки, как наверху что-то глухо бухнуло. На секунду показалось, что соседи опять двигают мебель.")
-        })
+        }),
+        new(KitchenCatalog.Potatoes, "gh_garlic_potatoes", 76_000, 2, .34, 76, 4, HarvestLabel("potatoes")),
+        new(KitchenCatalog.Pickles, "gh_pickled_trio", 100_000, 1, .36, 22, 58, HarvestLabel("pickles")),
+        new(KitchenCatalog.Lecho, "gh_lecho", 105_000, 2, .32, 52, 38, HarvestLabel("lecho")),
+        new(KitchenCatalog.Dessert, "gh_strawberry_dessert", 135_000, 1, .31, 85, 55, HarvestLabel("dessert"))
     ];
 
     internal static IEnumerable<string> DishIds => Dishes.Select(d => d.Id);
@@ -97,10 +105,9 @@ public sealed partial class ProduceRegistration
         {
             string source = dish.Width == 2 ? Iskra : SaladBox;
             var food = Edible("default", dish.Weight, dish.Width, 1, dish.Energy, dish.Water);
-            // Keep the large inventory donor, but use EFT's spoon animation for
-            // a tray or bowl. The ration rig holds a sachet upright by its edge.
-            if (source == Iskra && templates.Items[SaladBox].Properties?.UsePrefab is { } spoon)
-                food.UsePrefab = spoon with { };
+            // Leave the inventory template alone. Herring crackers are finger food.
+            if (dish.Id == KitchenCatalog.Crackers) SetMealAnimation(food, Iskra);
+            else if (source == Iskra) SetMealAnimation(food, SaladBox);
             Register(dish.Id, source, Food, dish.Price, dish.Code, food, dish.Labels);
         }
     }

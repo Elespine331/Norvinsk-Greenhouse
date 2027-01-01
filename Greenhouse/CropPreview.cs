@@ -16,18 +16,22 @@ internal sealed partial class Room {
         internal PlantModel Model;
         internal bool Pending;
     }
-    private readonly Stand[] crops=new Stand[6];
-    private readonly int[] selection=[0,1,2,3,7,8];
-    private static readonly string[] CropNames=["樱桃番茄","甜菜","卷心菜","土豆","胡萝卜","洋葱","莳萝","生菜","迷你黄瓜"];
+    private readonly Stand[] crops=new Stand[FarmSpecies.Slots];
+    // Preserve the original staggered soil defaults. A rack defaults to its
+    // first compatible crop until the authoritative snapshot supplies a lot.
+    private readonly int[] selection=PlantOptions.Crops.Select((options,slot)=>
+        !FarmSpecies.Hydro(slot) && slot<options.Length?options[slot]:options[0]).ToArray();
+    private static readonly string[] CropNames=["樱桃番茄","甜菜","卷心菜","土豆","胡萝卜","洋葱","莳萝","生菜","迷你黄瓜","大蒜","樱桃萝卜","甜椒","草莓"];
     private static readonly string[] BedNames=["01A","01B","02A","02B","H1","H2"];
     private void StartCrops(){
-        for(int slot=0;slot<4;slot++) crops[slot]=new Stand(slot,root.transform);
-        if(equipment[2]!=null)for(int slot=4;slot<6;slot++) crops[slot]=new Stand(slot,equipment[2].transform);
+        for(int slot=0;slot<PlantOptions.SoilSlots;slot++) crops[slot]=new Stand(slot,root.transform);
+        if(equipment[2]!=null)for(int slot=PlantOptions.SoilSlots;slot<crops.Length;slot++) crops[slot]=new Stand(slot,equipment[2].transform);
     }
     private void PollCrops()=>TickBeds();
     private int TargetCrop(){
         if(PlayerAt() is not Vector3 p || walker==null || walker.HideoutPlayer==null ||
               !walker.HideoutPlayer.gameObject.activeInHierarchy || Math.Abs(p.y)>1.3f)return -1;
+        p=Layout.Local(p);
         float yaw=walker.HideoutPlayer.Rotation.x*MathF.PI/180;
         float dx=MathF.Sin(yaw),dz=MathF.Cos(yaw);
         for(int i=0;i<=44;i++){
@@ -52,9 +56,9 @@ internal sealed partial class Room {
         UseBed(slot,change?"change":seeds?"checkSeed":"check");
     }
     private void DrawBed(View v){
+        if(v.crop>=0)selection[v.slot]=v.crop;
         var s=crops[v.slot];
         if(s==null)return;
-        if(v.crop>=0)selection[v.slot]=v.crop;
         float fraction=v.elapsed/(float)Math.Max(v.total,1);
         Stage state=v.batch==0?(v.next==1?Stage.Finished:Stage.AwaitSupplies):
             v.ready?Stage.Ready:v.batch>1?(fraction<.5f?Stage.Flower:Stage.GreenFruit):
@@ -62,7 +66,7 @@ internal sealed partial class Room {
             fraction<.75f?Stage.Flower:Stage.GreenFruit;
         bool repeat=v.batch>1;
         if(s.Crop==v.crop && s.Display==state && s.Repeat==repeat)return;
-        if(s.Slot<4 && tags[s.Slot]!=null)tags[s.Slot].sharedMaterial=handwriting[v.crop<0?9:v.crop];
+        if(tags[s.Slot]!=null)tags[s.Slot].sharedMaterial=handwriting[v.crop<0?BlankCard:v.crop];
         ReleasePlot(s);
         s.Display=state;s.Crop=v.crop;s.Repeat=repeat;
         Info($"Plot {BedNames[v.slot]} crop={v.crop} stage={state} batch={v.batch} progress={v.elapsed}/{v.total}");

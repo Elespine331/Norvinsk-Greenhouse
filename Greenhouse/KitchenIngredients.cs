@@ -10,9 +10,11 @@ namespace GreenhouseLab;
 // on a greenhouse dish may switch templates. No stash item is edited.
 internal static class KitchenIngredients {
     private const string Prefix="676900000000000000000";
+    private const string GarlicPotatoes=Prefix+"208";
+    private static readonly (string Common,string Choice) FryPotato=(Prefix+"501",FarmSpecies.ItemId(3,3));
     private static readonly HashSet<string> Dishes=new(StringComparer.Ordinal){
         Prefix+"201",Prefix+"202",Prefix+"203",Prefix+"204",Prefix+"205",Prefix+"206",
-        Prefix+"207",Prefix+"304",Prefix+"306"
+        Prefix+"207",GarlicPotatoes,Prefix+"209",Prefix+"210",Prefix+"211",Prefix+"304",Prefix+"306"
     };
     private static readonly HashSet<string> Legacy=new(StringComparer.Ordinal){Prefix+"302",Prefix+"303"};
     private static readonly Dictionary<string,(string Common,string Choice)> Grades=BuildGrades();
@@ -20,12 +22,21 @@ internal static class KitchenIngredients {
 
     private static Dictionary<string,(string,string)> BuildGrades(){
         var result=new Dictionary<string,(string,string)>(StringComparer.Ordinal);
-        for(int crop=0;crop<9;crop++){
-            string stem=crop==0?"67670000000000000000007":"6768000000000000000000"+crop;
-            string common=stem+"2",choice=stem+"3";
+        for(int crop=0;crop<FarmSpecies.Count;crop++){
+            string common=FarmSpecies.ItemId(crop,2),choice=FarmSpecies.ItemId(crop,3);
             result[common]=result[choice]=(common,choice);
         }
         return result;
+    }
+
+    // The skillet pairs choice potatoes with raw potatoes even after a
+    // slot refresh. Older dishes still pair them with baked potatoes.
+    private static bool TryGrades(string recipe,string template,out (string Common,string Choice) pair){
+        if(recipe==GarlicPotatoes&&(template==FryPotato.Common||template==FryPotato.Choice)){
+            pair=FryPotato;
+            return true;
+        }
+        return Grades.TryGetValue(template,out pair);
     }
 
     internal static void Install(){
@@ -77,8 +88,13 @@ internal static class KitchenIngredients {
     // even when the last ordinary portion disappears or more comes in.
     private static void StockChanged(ProductionPanel __instance,Item __0){
         try{
-            if(__instance.AreaData?.Template?.Type!=EAreaType.Kitchen||__0==null||
-               !Grades.TryGetValue(__0.StringTemplateId,out var pair))return;
+            if(__instance.AreaData?.Template?.Type!=EAreaType.Kitchen||__0==null)return;
+            string template=__0.StringTemplateId;
+            if(template==FryPotato.Choice)__instance._changedTemplateIds?.Add(FryPotato.Common);
+            if(!Grades.TryGetValue(template,out var pair)){
+                if(template!=FryPotato.Common)return;
+                pair=FryPotato;
+            }
             __instance._changedTemplateIds?.Add(pair.Common);
             __instance._changedTemplateIds?.Add(pair.Choice);
         }catch(Exception e){Warn(e);}
@@ -87,7 +103,7 @@ internal static class KitchenIngredients {
     private static void Bind(ItemRequirement __2,BaseHideoutScheme __3,Stash __4){
         try{
             if(__3?.areaType==(int)EAreaType.Kitchen&&Dishes.Contains(__3._id)&&
-               __2!=null&&Grades.TryGetValue(__2.TemplateId,out var pair))
+               __2!=null&&TryGrades(__3._id,__2.TemplateId,out var pair))
                 Choose(__2,pair,__4);
         }catch(Exception e){Warn(e);}
     }
@@ -95,11 +111,13 @@ internal static class KitchenIngredients {
     private static void Refresh(HideoutProductionRequirementView __instance,Stash __0){
         try{
             var req=__instance._requirement;
-            if(req==null||!Grades.TryGetValue(req.TemplateId,out var pair))return;
+            if(req==null)return;
+            var template=req.TemplateId;
+            if(!Grades.ContainsKey(template)&&template!=FryPotato.Common)return;
             var row=__instance.GetComponentInParent<ProduceView>();
             var scheme=row?.Scheme;
             if(scheme?.areaType!=(int)EAreaType.Kitchen||!Dishes.Contains(scheme._id)||
-               !Choose(req,pair,__0))return;
+               !TryGrades(scheme._id,template,out var pair)||!Choose(req,pair,__0))return;
             var icon=__instance._itemViewFactory;
             icon.Close();
             icon.Show(req.Item,row.InventoryController,row.ItemUiContext);

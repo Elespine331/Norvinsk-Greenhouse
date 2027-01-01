@@ -11,29 +11,23 @@ namespace GreenhouseLab;
 // with the greenhouse, even when the overview or the room is unavailable.
 internal static class GymFilter {
     private static readonly HashSet<string> Recipes=BuildRecipes();
+    internal static int RecipeCount=>Recipes.Count;
+    internal static bool ContainsFarm(ItemsProducerBase producer){
+        var schemes=producer.Schemes;
+        foreach(var id in Recipes)if(!schemes.ContainsKey(id))return false;
+        return true;
+    }
     private static Harmony patch;
     private static bool warned;
 
     private static HashSet<string> BuildRecipes(){
         var ids=new HashSet<string>(StringComparer.Ordinal);
-        // Match the fixed bed IDs from Greenhouse-Server/Beds.cs, including
-        // the legacy tomato bed's three IDs. Never claim an entire ID prefix.
-        for(int slot=0;slot<4;++slot){
-            for(int crop=0;crop<=6;++crop){
-                for(int batch=1;batch<=(crop==0?3:1);++batch)
-                {
-                    ids.Add($"67670000000000000009{slot}{crop:D2}{batch}");
-                    ids.Add(slot==0&&crop==0?$"67670000000000000000008{batch}"
-                                            :$"67670000000000000008{slot}{crop:D2}{batch}");
-                }
-            }
+        // Match exact IDs only. Never claim a prefix or a nutrition recipe.
+        foreach(var plan in PlantOptions.Plans.Values){
+            ids.Add(plan.Recipe);
+            if(plan.Gold!=null)ids.Add(plan.Gold);
         }
-        ids.Add("676700000000000000084071");
-        ids.Add("676700000000000000085081");
-        ids.Add("676700000000000000085082");
-        // Propagation bench only. 401, 402 and 410 belong to nutrition.
-        foreach(int index in new[]{403,404,405,406,407,408,409,411,412})
-            ids.Add($"676900000000000000000{index}");
+        for(int crop=0;crop<FarmSpecies.Count;crop++)ids.Add(FarmSpecies.BenchId(crop));
         // Handover-only construction requests, never productions.
         for(int level=1;level<=3;level++)ids.Add(HomeOrders.Id(level));
         return ids;

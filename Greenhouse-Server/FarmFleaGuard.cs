@@ -24,7 +24,7 @@ public sealed class FarmFleaGuard(TemplateTable templates, HttpResponseUtil http
     // The opt-out retains the prior behaviour of following the effective template.
     // G-02 has its own existing policy and is never part of the five-item switch.
     private bool Banned(MongoId id) => ReleaseMarket.Protects(id)
-        || ((id == Produce.Gold || ReleaseMarket.Five.Contains(id))
+        || ((id == Produce.Gold || ReleaseMarket.Five.Contains(id) || HarvestSupply.Supplies.Contains(id))
             && templates.Items.TryGetValue(id, out var item) && item.Properties?.CanSellOnRagfair == false);
 
     private bool Reject(PmcData pmc, AddOfferRequestData request)

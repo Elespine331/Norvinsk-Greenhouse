@@ -17,10 +17,13 @@ public sealed class BorschtBuff(TemplateTable templates, GlobalTable globals, IS
     internal const int WeightPercent = 20, Minutes = 60;
     internal const string Group = "Buffs_food_norvinsk_borscht_" + KitchenCatalog.Borscht;
 
-    private static StimulatorBuff Skill(string name, int levels) => new()
+    internal const string StrawberryGroup = "Buffs_food_norvinsk_strawberry_" + KitchenCatalog.Dessert;
+    internal const int StrawberryMinutes = 8;
+
+    private static StimulatorBuff Skill(string name, int levels, int minutes = Minutes) => new()
     {
         BuffType = "SkillRate", SkillName = name, Value = levels, AbsoluteValue = true,
-        Chance = 1, Delay = 1, Duration = Minutes * 60
+        Chance = 1, Delay = 1, Duration = minutes * 60
     };
 
     private static List<StimulatorBuff> Effects() =>
@@ -40,29 +43,39 @@ public sealed class BorschtBuff(TemplateTable templates, GlobalTable globals, IS
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        MongoId id = KitchenCatalog.Borscht;
+        Register(KitchenCatalog.Borscht, "Borscht", Group, Effects());
+        Register(KitchenCatalog.Dessert, "Strawberry dessert", StrawberryGroup,
+        [
+            Skill(nameof(SkillTypes.Endurance), 12, StrawberryMinutes),
+            Skill(nameof(SkillTypes.StressResistance), 18, StrawberryMinutes),
+            Skill(nameof(SkillTypes.Perception), 10, StrawberryMinutes)
+        ]);
+        return Task.CompletedTask;
+    }
+
+    private void Register(MongoId id, string name, string group, List<StimulatorBuff> effects)
+    {
         var dish = templates.Items.GetValueOrDefault(id);
         var buffs = globals.Configuration?.Health?.Effects?.Stimulator?.Buffs;
         if (dish?.Properties is not { MaxResource: 1, FoodEffectType: "afterUse" } food ||
             dish.Id != id || buffs == null)
         {
-            log.Warning("[Norvinsk Greenhouse] Borscht skill bonus skipped. Expected a single-serving food and native stimulator table.");
-            return Task.CompletedTask;
+            log.Warning($"[Norvinsk Greenhouse] {name} skill bonus skipped. Expected a single-serving food and native stimulator table.");
+            return;
         }
 
         // Leave existing effects and other templates alone, including a third-party
         // item that already references this key before its group is registered.
         if (!string.IsNullOrEmpty(food.StimulatorBuffs) ||
             templates.Items.Any(pair => pair.Key != id && pair.Value?.Properties is { } props &&
-                (ReferenceEquals(props, food) || props.StimulatorBuffs == Group)) ||
-            !buffs.TryAdd(Group, Effects()))
+                (ReferenceEquals(props, food) || props.StimulatorBuffs == group)) ||
+            !buffs.TryAdd(group, effects))
         {
-            log.Warning("[Norvinsk Greenhouse] Borscht skill bonus skipped to preserve an existing food effect or buff group.");
-            return Task.CompletedTask;
+            log.Warning($"[Norvinsk Greenhouse] {name} skill bonus skipped to preserve an existing food effect or buff group.");
+            return;
         }
 
-        food.StimulatorBuffs = Group;
-        log.Info("[Norvinsk Greenhouse] Borscht ready.");
-        return Task.CompletedTask;
+        food.StimulatorBuffs = group;
+        log.Info($"[Norvinsk Greenhouse] {name} ready.");
     }
 }

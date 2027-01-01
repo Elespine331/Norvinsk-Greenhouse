@@ -4,3 +4,5 @@
 *.ghl binary
 *.ghp binary
 *.glb binary
+*.png binary
+*.ghm binary

@@ -12,6 +12,11 @@ internal static partial class WallOpenings {
     private static readonly Box Hydro=new([6.68,.009,16.22],[7.92,2.25,16.47]);
     private static readonly Box Ceiling=new([1.65,2.35,13.24],[13.32,11,16.30]);
 
+    // Ordinary basement only. The second opening ends on the partition
+    // centrelines and intersects only the overhead plane at Y=3.111.
+    internal const float WetLeft=5.256f,WetRight=9.344f,WetFront=16.41f,WetBack=20.505f;
+    private static readonly Box WetCeiling=new([WetLeft,3.08,WetFront],[WetRight,3.14,WetBack]);
+
     private static byte[] Read(string file,int offset,int size){
         using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite | FileShare.Delete);
         if(stream.Length < (long)offset+size) throw new InvalidDataException("Incomplete game data for EFT 48982.");
@@ -21,7 +26,7 @@ internal static partial class WallOpenings {
         return bytes;
     }
 
-    internal static Stream Build(string gameData,string name){
+    internal static Stream Build(string gameData,string name,bool openWetBay=false){
         var l=Describe(name);
         string file=Path.Combine(gameData,"sharedassets161.assets");
         var index=Read(file,l.Indices,l.Groups.Sum()*2);
@@ -70,6 +75,7 @@ internal static partial class WallOpenings {
         }
         bool basement=name.StartsWith("Basement_Room_",StringComparison.Ordinal);
         if(Cut(rows,groups,name=="Hideout_Stub_LOD0"?Ceiling:Door)==0 ||
+           (openWetBay && (name!="Hideout_Stub_LOD0" || Cut(rows,groups,WetCeiling)==0)) ||
            (basement && Cut(rows,groups,Hydro)!=2) || rows.Count>=65535)
             throw new InvalidDataException("Unexpected hideout wall layout: "+name);
         var result=new MemoryStream(32+rows.Count*(width-3)*4+index.Length*2+2048);

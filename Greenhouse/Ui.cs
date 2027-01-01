@@ -19,7 +19,7 @@ internal static class Ui {
         return true;
     }
 
-    private static string Pick(string ch,string en,string ru)=>Language switch {
+    internal static string Pick(string ch,string en,string ru)=>Language switch {
         "ch"=>ch, "ru"=>ru, _=>en
     };
 
@@ -35,6 +35,11 @@ internal static class Ui {
     }
 
     internal static string Name=>Pick("温室","Greenhouse","Теплица");
+    internal static string DoorSwitch=>Pick("温室门开关","Greenhouse door switch","Выключатель двери теплицы");
+    internal static string DoorAction(bool built,bool opened)=>!built
+        ?Pick("检查门锁","Check lock","Проверить замок")
+        :opened?Pick("关门","Close door","Закрыть дверь"):Pick("开门","Open door","Открыть дверь");
+    internal static string DoorBlocked=>Pick("请先离开滑门轨道。","Step clear of the sliding door.","Отойдите от раздвижной двери.");
     internal static string Open=>Pick("打开种植区","Open planting menu","Открыть меню посадки");
     internal static string SoilPlot(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("土培格 {0}","Soil plot {0}","Грядка {0}"),arg0);
@@ -49,9 +54,15 @@ internal static class Ui {
     internal static string Beds=>Pick("土培床","Soil beds","Грядки");
     internal static string Irrigation=>Pick("灌溉系统","Irrigation system","Система полива");
     internal static string HydroBench=>Pick("水培间与实验台","Hydroponics and propagation bench","Гидропоника и стол для семян");
-    internal static string RewardOne=>Pick("打开温室大门，启用 01A、01B 两个土培格，可种植七种作物。","Open the Greenhouse and grow seven crops in soil plots 01A and 01B.","Откройте теплицу и выращивайте семь культур на грядках 01A и 01B.");
+    internal static string RewardOne=>string.Format(CultureInfo.InvariantCulture,
+        Pick("启用土培格 01A、01B，可种植 {0} 种作物。","Grow {0} crops in soil plots 01A and 01B.","На грядках 01A и 01B можно выращивать {0} культур."),
+        PlantOptions.Crops[0].Length);
     internal static string RewardTwo=>Pick("接通 02 号土床的水路，增加 02A、02B，四格可同时种植。","Connect bed 02 to the water supply to use plots 02A and 02B. Grow in four plots at once.","Подведите воду к грядке 02. С участками 02A и 02B можно засевать четыре участка одновременно.");
-    internal static string RewardThree=>Pick("增加生菜和迷你黄瓜水培架，实验台可用九种普通鲜品繁育种料。","Grow lettuce and mini cucumbers in hydroponic trays. Turn regular fresh produce from all nine crops into planting stock at the bench.","Выращивайте салат и мини-огурцы на гидропонике. На столе можно получить посадочный материал из обычного свежего урожая всех девяти культур.");
+    internal static string RewardThree=>string.Format(CultureInfo.InvariantCulture,
+        Pick("H1 可种生菜或草莓，H2 可种迷你黄瓜。实验台可用全部 {0} 种普通鲜品繁育种料。",
+             "Grow lettuce or strawberries in H1 and mini cucumbers in H2. Use regular produce from all {0} crops at the propagation bench.",
+             "На H1 можно выращивать салат или клубнику, на H2 — мини-огурцы. На столе можно получить посадочный материал из обычного урожая всех {0} культур."),
+        FarmSpecies.Count);
     internal static string Build=>Pick("建造温室","Build Greenhouse","Построить теплицу");
     internal static string UpgradeTo(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("升级至 {0:D2} 级","Upgrade to level {0:D2}","Улучшить до ур. {0:D2}"),arg0);
@@ -120,7 +131,21 @@ internal static class Ui {
     internal static string Plant=>Pick("种植","Planting","Посадка");
     internal static string Bench=>Pick("种料繁育","Propagation","Семена");
     internal static string Upgrade=>Pick("升级","Upgrade","Улучшить");
-    internal static string Save=>Pick("留种","Save seeds","На семена");
+    internal static string Save(int crop)=>crop switch {
+        3=>Pick("留种","Save tubers","На посадку"),
+        5=>Pick("留种","Save sets","На посадку"),
+        9=>Pick("留蒜瓣","Save cloves","На посадку"),
+        12=>Pick("留苗","Save seedlings","На рассаду"),
+        _=>Pick("留种","Save seeds","На семена")
+    };
+    internal static string GoldHint=>Pick(
+        "G-02 · 本茬用时减半，产量翻倍。确认上交才扣 1 包。",
+        "G-02 · Half the time, double the yield. One pack spent on handover.",
+        "G-02 · Вдвое быстрее, двойной урожай. При сдаче уйдёт 1 пакет.");
+    internal static string GoldRemoveHint=>Pick(
+        "撤下 G-02，恢复普通种植。尚未扣除物资。",
+        "Remove G-02 to grow normally. No supplies spent yet.",
+        "Уберите G-02 для обычной посадки. Материалы ещё в схроне.");
     internal static string GoldMissing=>Pick("仓库没有 G-02，请撤下增效剂","No G-02 in stash. Remove the booster.","В схроне нет G-02. Уберите усилитель.");
     internal static string GoldPreview=>Pick("本茬加 1 包 G-02 · 用时减半 · 收成翻倍 · 至少 1 份精选","1 G-02 this cycle · Half the time · Double yield · At least 1 hand-selected item","1 пакет G-02 на цикл · Вдвое быстрее · Двойной урожай · Минимум 1 отборная порция");
     internal static string PowerOff=>Pick("发电机已关闭","Generator off","Генератор выключен");
@@ -135,23 +160,30 @@ internal static class Ui {
     internal static string Remove=>Pick("撤下","Remove","Убрать");
     internal static string Confirm=>Pick("确认留种","Confirm","Подтвердить");
     internal static string Tend=>Pick("照料","Tend","Уход");
-    internal static string GoldGrade=>Pick("精选 1 份\n照料后 2 份","Hand-selected: 1\n2 if tended","Отборных: 1\nС уходом: 2");
+    internal static string GoldGrade=>Pick("精选 1 份\n照料后 2 份","1 selected\n2 if tended","Отборных: 1\nС уходом: 2");
     internal static string Grade(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("精选 {0}","Hand-selected: {0}","Отборных: {0}"),arg0);
     internal static string ConfirmSeeds(object arg0,object arg1,object arg2)=>
         string.Format(CultureInfo.InvariantCulture,Pick("{0}   {1}{2} · 再点确认","{0}   {1}{2} · Click again to confirm","{0}   {1}{2} · Нажмите ещё раз для подтверждения"),arg0,arg1,arg2);
-    internal static string NoFresh=>Pick("，不收鲜菜",", no fresh produce",", без свежего урожая");
+    internal static string NoFresh=>Pick("，不收鲜品",", no fresh produce",", без свежего урожая");
     internal static string TurnOn=>Pick("先打开藏身处发电机，再上交种植材料。","Turn on the Hideout generator before handing over supplies.","Включите генератор в убежище перед передачей материалов.");
     internal static string HydroNeeded=>Pick("水培需要一级集水器或仓库里有余量的滤水器。","Hydroponics require a level 1 Water Collector or a water filter with uses left in the stash.","Для гидропоники нужен водосборник ур. 1 или фильтр с остатком ресурса в схроне.");
     internal static string PlotChanged=>Pick("床位状态已刷新，请重新选择操作。","Plot status updated. Select an action again.","Состояние участка обновлено. Выберите действие заново.");
     internal static string NoKitchen=>Pick("未找到营养部。","Nutrition Unit not found.","Пищеблок не найден.");
-    internal static string Full=>Pick("暂无空闲土格","No free plots","Всё занято");
+    internal static string Full=>Pick("暂无空闲土格","Soil plots full","Грядки заняты");
     internal static string Plot(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("土培  {0}","Soil  {0}","Грядка  {0}"),arg0);
-    internal static string Aim=>Pick("面向任一半格土床或水培架按 F7 · 空土床 F6 换种","Face a soil plot or hydroponic tray and press F7 · F6 to change crops on an empty soil plot","Наведитесь на грядку или лоток и нажмите F7 · F6 для смены культуры на пустой грядке");
+    internal static string Aim=>Pick("面向土培格或水培架按 F7 · 空土培格和空 H1 可按 F6 换种","Face a plot or tray and press F7 · F6 changes crops on an empty soil plot or empty H1","Наведитесь на грядку или лоток и нажмите F7 · F6 меняет культуру на свободной грядке или свободном H1");
     internal static string Disabled=>Pick("温室场景已停用。","Greenhouse scene disabled. ","Сцена теплицы отключена. ");
     internal static string Duplicate=>Pick(ReleaseGuard.Duplicate,"Multiple Greenhouse clients detected. Exit the game, back up your files and keep only one copy in BepInEx/plugins/NorvinskGreenhouse.","Найдено несколько копий клиента теплицы. Выйдите из игры, сделайте резервную копию и оставьте один экземпляр в BepInEx/plugins/NorvinskGreenhouse.");
-    internal static string Extension=>Pick(ReleaseGuard.Extension,"Hideout Extensions and Greenhouse use the same wall behind the Gym. Back up your profile and follow the uninstall instructions to keep the mods in separate installations.","Hideout Extensions и теплица используют одну стену за тренажёрным залом. Сделайте копию профиля и по инструкции по удалению разделите моды по разным установкам игры.");
+    internal static string FixedLocation=>Pick("温室位置由当前布局决定，无法单独移动。","The greenhouse position is fixed by the layout.","Расположение теплицы задано планировкой.");
+    internal static string Extension=>Access(FarmPlace.Unavailable);
+    internal static string Access(FarmPlace place)=>place switch{
+        FarmPlace.Waiting=>Pick("建成 HE 最远房间后开放入口，仍可管理和收获。","Build the HE Far Room for access. You can still manage and harvest.","Постройте дальнюю комнату HE для входа. Управление и сбор урожая доступны."),
+        FarmPlace.Conflict=>Pick("布局冲突，实体入口已暂停。仍可管理和收获。","Layout conflict. Entry paused. Management and harvest are available.","Конфликт планировки. Вход закрыт. Управление и сбор урожая доступны."),
+        FarmPlace.Unavailable=>Pick("请检查 HE 版本和服务端。仍可管理和收获。","Check the HE build and server. Management and harvest are available.","Проверьте версию HE и сервер. Управление и сбор урожая доступны."),
+        _=>""
+    };
     internal static string MissingPath=>Pick(ReleaseGuard.MissingPath,"Greenhouse client not found. Install the complete client in BepInEx/plugins/NorvinskGreenhouse and restart.","Клиент теплицы не найден. Установите клиент целиком в BepInEx/plugins/NorvinskGreenhouse и перезапустите игру.");
     internal static string Harvested(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("{0} 已采收 · 若仓库未更新，请重新进入游戏","{0} harvested · Restart the game if the stash has not updated","Урожай с участка {0} собран · Если схрон не обновился, перезапустите игру"),arg0);
@@ -172,42 +204,43 @@ internal static class Ui {
     internal static string Refilled(object arg0,object arg1,object arg2)=>
         string.Format(CultureInfo.InvariantCulture,Pick("{0} 已补料 · 第 {1} 茬 · {2}","{0} resupplied · Cycle {1} · {2}","Запасы пополнены: {0} · Цикл {1} · {2}"),arg0,arg1,arg2);
     internal static string Received(object arg0,object arg1)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0}已入库 · {1}","Added to stash: {0} · {1}","В схрон добавлено: {0} · {1}"),arg0,arg1);
-    internal static string Kept=>Pick(" · 植株保留，可继续补料"," · Plant retained. Resupply for the next cycle."," · Растение сохранено. Можно пополнить запасы.");
-    internal static string Replant=>Pick(" · 可重新播种"," · Ready to replant"," · Можно сажать заново");
+        string.Format(CultureInfo.InvariantCulture,Pick("{0}已入库 · {1}","Stashed {0} · {1}","В схроне: {0} · {1}"),arg0,arg1);
+    internal static string Kept=>Pick(" · 植株保留，可继续补料"," · Refill to regrow"," · Пополните запасы");
+    internal static string Replant=>Pick(" · 可重新播种"," · Plot free"," · Можно сажать");
     internal static string NoPlant=>Pick("已取消上交 · 未开始种植","Handover canceled · Nothing planted","Передача отменена · Посадка не начата");
     internal static string Unconfirmed=>Pick("未收到结算确认，请检查仓库空位和物资","Transfer not confirmed. Check stash space and supplies.","Передача не подтверждена. Проверьте место в схроне и материалы.");
     internal static string FacePlot=>Pick("请对准对应的床位再操作","Face the correct plot first.","Сначала наведитесь на нужный участок.");
     internal static string Updated=>Pick("状态已更新 · ","Status updated · ","Состояние обновлено · ");
     internal static string Tended=>Pick("已照料 · ","Tended · ","Уход выполнен · ");
     internal static string Yield(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0} 份收成","Yield: {0}","Урожай: {0}"),arg0);
+        string.Format(CultureInfo.InvariantCulture,Pick("{0} 份收成","Yield {0}","Урожай {0}"),arg0);
     internal static string Selected(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("（含精选 {0}）"," (hand-selected: {0})"," (из них отборных: {0})"),arg0);
-    internal static string Tubers(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0} 份种薯","Seed potatoes: {0}","Семенной картофель: {0}"),arg0);
-    internal static string Sets(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0} 份种球","Onion sets: {0}","Лук-севок: {0}"),arg0);
-    internal static string Packets(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0} 袋种子","Seed packets: {0}","Пакетов семян: {0}"),arg0);
+        string.Format(CultureInfo.InvariantCulture,Pick("（含精选 {0}）"," (hand-selected: {0})"," (отборных: {0})"),arg0);
+    internal static string PlantingStock(int crop,int count)=>string.Format(CultureInfo.InvariantCulture,crop switch {
+        3=>Pick("{0} 份种薯","Seed potatoes × {0}","Семенной картофель × {0}"),
+        5=>Pick("{0} 份种球","Onion sets × {0}","Лук-севок × {0}"),
+        9=>Pick("{0} 瓣种蒜","Garlic cloves × {0}","Зубчики чеснока × {0}"),
+        12=>Pick("{0} 株草莓苗","Strawberry seedlings × {0}","Рассада клубники × {0}"),
+        _=>Pick("{0} 袋种子","Seed packets × {0}","Пакеты семян × {0}")
+    },count);
     internal static string Ready=>Pick("已成熟","Ready to harvest","Урожай созрел");
     internal static string Recheck=>Pick("请重新查看床位","Check the plot again","Проверьте участок ещё раз");
     internal static string Remaining=>Pick("剩余","Time left","Осталось");
     internal static string NoPower=>Pick("断电暂停","Paused (no power)","Пауза (нет питания)");
     internal static string UpgradeFirst=>Pick("请先升级温室","Upgrade the Greenhouse first.","Сначала улучшите теплицу.");
-    internal static string OnlyEmpty=>Pick(" · 仅空土床可换种"," · Change crops only on empty soil plots"," · Смена культуры доступна только на пустой грядке");
+    internal static string OnlyEmpty=>Pick(" · 仅空土培格和空 H1 可换种"," · Change crops only on an empty soil plot or empty H1"," · Смена культуры доступна только на свободной грядке или свободном H1");
     internal static string CycleControls=>Pick(" · F6 换种，F7 查看投料"," · F6 change crop, F7 view supplies"," · F6 сменить культуру, F7 проверить материалы");
-    internal static string SeedControls=>Pick("成熟后 F5 留种 · 空土床 F6 换种","F5 save seeds when ripe · F6 change crop on an empty soil plot","F5 оставить на семена после созревания · F6 сменить культуру на пустой грядке");
+    internal static string SeedControls=>Pick("成熟后 F5 留种 · 空土培格或空 H1 按 F6 换种","F5 saves planting stock when ripe · F6 changes crops on an empty soil plot or empty H1","F5 заготовить материал после созревания · F6 сменить культуру на свободной грядке или свободном H1");
     internal static string StartGenerator=>Pick("请先启动发电机","Turn on the generator first.","Сначала включите генератор.");
     internal static string HydroFilter=>Pick("水培需要一级集水器或仓库中有余量的普通滤水器","Hydroponics require a level 1 Water Collector or a standard water filter with uses left in the stash.","Для гидропоники нужен водосборник ур. 1 или обычный фильтр с остатком ресурса в схроне.");
     internal static string FirstInputs(object arg0,object arg1)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0} · 种料、满瓶水、{1}各一份 · 再按 F7 确认","{0} · 1 each: planting stock, full water bottle, {1} · F7 again to confirm","{0} · По 1 ед.: посадочный материал, полная бутылка воды, {1} · Ещё раз F7 для подтверждения"),arg0,arg1);
+        string.Format(CultureInfo.InvariantCulture,Pick("{0}、满瓶水、{1}各一份 · 再按 F7 确认","1 × {0}, 1 full water bottle, 1 × {1} · F7 again to confirm","{0}, полная бутылка воды и {1} (по 1 ед.) · Ещё раз F7 для подтверждения"),arg0,arg1);
     internal static string MoreInputs(object arg0,object arg1)=>
         string.Format(CultureInfo.InvariantCulture,Pick("{0} · 补料 · 满瓶水、{1}各一份 · 再按 F7 确认","{0} · Resupply: 1 full water bottle and 1 × {1} · F7 again to confirm","{0} · Пополнение: полная бутылка воды и {1} (по 1 ед.) · Ещё раз F7 для подтверждения"),arg0,arg1);
     internal static string Change=>Pick("，F6 换种",", F6 change crop",", F6 сменить культуру");
     internal static string SaveConfirm(object arg0,object arg1)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0}留种 · {1} · 再按 F5 确认","Save seeds: {0} · {1} · F5 again to confirm","На семена: {0} · {1} · Ещё раз F5 для подтверждения"),arg0,arg1);
-    internal static string WhenReady=>Pick(" · 成熟后可留种 · "," · Save seeds when ripe · "," · Оставьте на семена после созревания · ");
+        string.Format(CultureInfo.InvariantCulture,Pick("{0}留种 · {1} · 再按 F5 确认","Save planting stock for {0} · {1} · F5 again to confirm","Оставить для посадки · {0} · {1} · Ещё раз F5 для подтверждения"),arg0,arg1);
+    internal static string WhenReady=>Pick(" · 成熟后可留种 · "," · Save planting stock when ripe · "," · Материал для посадки можно собрать после созревания · ");
     internal static string Cycle(object arg0,object arg1,object arg2)=>
         string.Format(CultureInfo.InvariantCulture,Pick("{0} · 第 {1} 茬 · {2}","{0} · Cycle {1} · {2}","{0} · Цикл {1} · {2}"),arg0,arg1,arg2);
     internal static string CareDone=>Pick(" · 已照料"," · Tended"," · Уход выполнен");
@@ -218,8 +251,6 @@ internal static class Ui {
     internal static string Soil=>Pick("肥料土包","Potting mix","Питательный грунт");
     internal static string Solution=>Pick("营养液","Nutrient concentrate","Концентрат для гидропоники");
     internal static string Gold=>Pick("G-02 黄金颗粒","G-02 Golden Granules","Золотые гранулы G-02");
-    internal static string Stock(object arg0)=>
-        string.Format(CultureInfo.InvariantCulture,Pick("{0}种料","Planting stock: {0}","Посадочный материал: {0}"),arg0);
     internal static string Missing(object arg0)=>
         string.Format(CultureInfo.InvariantCulture,Pick("仓库缺少{0} · 可向野格购买种料，向治疗师购买水","Missing: {0} · Buy planting stock from Jaeger and water from Therapist.","В схроне нет: {0} · Посадочный материал продаёт Егерь, воду — Терапевт."),arg0);
     internal static string BusyPlot=>Pick("床位忙，请先完成当前批次","Plot in use. Finish the current cycle first.","Участок занят. Сначала завершите текущий цикл.");
@@ -240,11 +271,15 @@ internal sealed partial class Room {
         "ch"=>CropNames[index], "ru"=>RuCrops[index], _=>EnCrops[index]
     };
     private static string SeedLabel(int index)=>Ui.Language switch {
-        "ch"=>index==3?"种薯":index==5?"洋葱种球":CropNames[index]+"种子",
+        "ch"=>index switch {3=>"种薯",5=>"洋葱种球",9=>"种蒜瓣",12=>"草莓苗",_=>CropNames[index]+"种子"},
         "ru"=>RuSeeds[index], _=>EnSeeds[index]
     };
-    private static readonly string[] EnCrops=["Cherry tomatoes","Beet","Cabbage","Potatoes","Carrot","Onion","Dill","Lettuce","Mini cucumbers"];
-    private static readonly string[] RuCrops=["Томаты черри","Свёкла","Капуста","Картофель","Морковь","Лук","Укроп","Салат","Мини-огурцы"];
-    private static readonly string[] EnSeeds=["Cherry tomato seeds","Beet seeds","Cabbage seeds","Seed potatoes","Carrot seeds","Onion sets","Dill seeds","Lettuce seeds","Mini cucumber seeds"];
-    private static readonly string[] RuSeeds=["Семена томата черри","Семена свёклы","Семена капусты","Семенной картофель","Семена моркови","Лук-севок","Семена укропа","Семена салата","Семена мини-огурца"];
+    private static readonly string[] EnCrops=["Cherry tomatoes","Beet","Cabbage","Potatoes","Carrot","Onion","Dill","Lettuce","Mini cucumbers",
+        "Garlic","Radish","Sweet pepper","Strawberry"];
+    private static readonly string[] RuCrops=["Томаты черри","Свёкла","Капуста","Картофель","Морковь","Лук","Укроп","Салат","Мини-огурцы",
+        "Чеснок","Редис","Сладкий перец","Клубника"];
+    private static readonly string[] EnSeeds=["Cherry tomato seeds","Beet seeds","Cabbage seeds","Seed potatoes","Carrot seeds","Onion sets","Dill seeds","Lettuce seeds","Mini cucumber seeds",
+        "Garlic cloves","Radish seeds","Sweet pepper seeds","Strawberry seedlings"];
+    private static readonly string[] RuSeeds=["Семена томата черри","Семена свёклы","Семена капусты","Семенной картофель","Семена моркови","Лук-севок","Семена укропа","Семена салата","Семена мини-огурца",
+        "Зубчики чеснока","Семена редиса","Семена сладкого перца","Рассада клубники"];
 }

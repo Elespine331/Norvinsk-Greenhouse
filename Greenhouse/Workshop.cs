@@ -41,9 +41,14 @@ internal sealed partial class Room {
             mat.mainTexture=Albedo(id);
             stencils.Add(id,mat);
         }
+        // The four old switch and leaf decals include a fixed key legend on
+        // the left. Keep only ДВЕРЬ at its original aspect on the metal plate.
+        bool doorPlate=id is "key" or "key2" or "key3" or "key4";
+        float left=doorPlate ? .44f : 0;
+        if(doorPlate)w*=1-left;
         var mesh=Own(new Mesh{name="GH plaque"});
         mesh.vertices=new Vector3[]{new(-w/2,-h/2,0),new(-w/2,h/2,0),new(w/2,h/2,0),new(w/2,-h/2,0)};
-        mesh.uv=new Vector2[]{new(0,0),new(0,1),new(1,1),new(1,0)};
+        mesh.uv=new Vector2[]{new(left,0),new(left,1),new(1,1),new(1,0)};
         mesh.normals=new Vector3[]{Vector3.back,Vector3.back,Vector3.back,Vector3.back};
         mesh.SetTriangles((Il2CppStructArray<int>)new int[]{0,1,2,0,2,3},0,true);
         var go=new GameObject("GH plate "+id);
@@ -55,24 +60,49 @@ internal sealed partial class Room {
         renderer.shadowCastingMode=ShadowCastingMode.Off;
         return renderer;
     }
+    private void AnnexBacking(){
+        // An equipment partition with a 1.26 m aisle at its east end.
+        // The central 1.32 m gap takes the existing tier seal or hydro reveal.
+        const float back=16.406f, depth=.098f;
+        Box("service backing west",new(3.77f,1.2115f,back),new(5.74f,2.423f,depth),concrete,true);
+        Box("service backing east",new(10.20f,1.2115f,back),new(4.48f,2.423f,depth),concrete,true);
+        Box("service header",new(7.30f,2.8115f,back),new(12.80f,.777f,depth),concrete,true);
+        Box("extractor seat",new(2.84f,2.01f,16.335f),new(.97f,.60f,.05f),trim);
+        Box("valve seat",new(4.592f,1.355f,16.34f),new(.48f,.63f,.04f),trim);
+        Box("plenum suspension",new(12.505f,3.155f,13.372f),new(1.735f,.09f,.338f),trim);
+        Box("plenum duct",new(12.505f,2.645f,13.007f),new(1.71f,.85f,.32f),trim);
+        Box("cabinet return",new(1.64f,1.548f,13.007f),new(.14f,3.096f,.314f),trim,true);
+    }
     private void Hardware(){
-        Box("sign mount",new(7.3f,2.56f,12.735f),new(1.10f,.355f,.056f),dark);
-        Label("greenhouse",new(7.3f,2.56f,12.7063f),1.065f,.32f);
-        Box("enamel sign flange",new(0,1.60f,-.0382f),new(.846f,.261f,.0064f),trim,false,door);
-        Label("greenhouse2",new(0,1.60f,-.042f),.835f,.251f,false,door);
-        foreach(int side in new[]{1,-1}){
-            Box("key plate backing",new(.01f,1.24f,side*.0387f),new(.388f,.121f,.0074f),trim,false,door);
-            Box("warning strip backing",new(0,.265f,side*.0392f),new(1.199f,.081f,.0084f),trim,false,door);
-            Label(side<0?"key2":"key4",new(.01f,1.24f,side*.043f),.38f,.114f,side>0,door);
-            Label("stripe",new(0,.265f,side*.044f),1.19f,.072f,side>0,door);
-            foreach(float y in new[]{.10f,2.14f}){
-                for(int i=-1;i<=1;i++)Fix(new(i*.478f,y+.016f,side*.06f),new(0,0,side),.011f,2,true);
+        if(Layout.Annex){
+            // HE's connecting wall occupies local Z 12.65..12.85.
+            // Nothing here is parented to, or collides with, the HE leaf.
+            Box("annex sign mount",new(10.55f,2.56f,12.623f),new(1.10f,.355f,.056f),dark);
+            Label("greenhouse",new(10.55f,2.56f,12.594f),1.065f,.32f);
+            Box("annex sign back",new(10.55f,2.56f,12.877f),new(.846f,.261f,.056f),trim);
+            Label("greenhouse2",new(10.55f,2.56f,12.906f),.835f,.251f,true);
+            Box("entrance light",new(10.55f,2.818f,12.952f),new(.595f,.081f,.206f),metal);
+            lamps.Add(MountedBox("entry tube",new(10.55f,2.765f,12.985f),new(.511f,.031f,.113f),warm).GetComponent<MeshRenderer>());
+            Point("GH entry",new(10.55f,2.43f,13.32f),1.19f,2.40f,new(1f,.897f,.725f));
+        }else{
+            Box("sign mount",new(7.3f,2.56f,12.735f),new(1.10f,.355f,.056f),dark);
+            Label("greenhouse",new(7.3f,2.56f,12.7063f),1.065f,.32f);
+            Box("enamel sign flange",new(0,1.60f,-.0382f),new(.846f,.261f,.0064f),trim,false,door);
+            Label("greenhouse2",new(0,1.60f,-.042f),.835f,.251f,false,door);
+            foreach(int side in new[]{1,-1}){
+                Box("key plate backing",new(.01f,1.24f,side*.0387f),new(.388f,.121f,.0074f),trim,false,door);
+                Box("warning strip backing",new(0,.265f,side*.0392f),new(1.199f,.081f,.0084f),trim,false,door);
+                Label(side<0?"key2":"key4",new(.01f,1.24f,side*.043f),.38f,.114f,side>0,door);
+                Label("stripe",new(0,.265f,side*.044f),1.19f,.072f,side>0,door);
+                foreach(float y in new[]{.10f,2.14f}){
+                    for(int i=-1;i<=1;i++)Fix(new(i*.478f,y+.016f,side*.06f),new(0,0,side),.011f,2,true);
+                }
             }
+            DoorPull();
+            Box("entrance light",new(7.3f,2.818f,12.629f),new(.595f,.081f,.206f),metal);
+            lamps.Add(MountedBox("entry tube",new(7.3f,2.765f,12.596f),new(.511f,.031f,.113f),warm).GetComponent<MeshRenderer>());
+            Point("GH entry",new(7.30f,2.23f,12.03f),1.89f,2.84f,new(1f,.897f,.725f));
         }
-        DoorPull();
-        Box("entrance light",new(7.3f,2.818f,12.629f),new(.595f,.081f,.206f),metal);
-        lamps.Add(MountedBox("entry tube",new(7.3f,2.765f,12.596f),new(.511f,.031f,.113f),warm).GetComponent<MeshRenderer>());
-        Point("GH entry",new(7.30f,2.23f,12.03f),1.89f,2.84f,new(1f,.897f,.725f));
         // Distribution run above the work area.
         Box("end manifold",new(12.625f,2.63f,16.242f),new(.126f,.396f,.23f),trim);
         Box("manifold plate",new(12.625f,2.63f,16.124f),new(.102f,.368f,.012f),metal);
@@ -100,7 +130,9 @@ internal sealed partial class Room {
     private readonly List<Light> emergency=new();
     private void GuideLight(Vector3 at,float range=2.15f,float intensity=.985f){
         var go=new GameObject("GH battery marker");
-        go.transform.SetParent(AssemblyRoot,false);go.transform.position=at;
+        go.transform.SetParent(AssemblyRoot,false);
+        if(Layout.Annex)go.transform.localPosition=at;
+        else go.transform.position=at;
         var led=go.AddComponent<Light>();
         led.type=LightType.Point;led.shadows=LightShadows.None;led.color=new Color(1,.56f,.21f);
         led.range=range;led.intensity=intensity;led.enabled=false;
@@ -109,10 +141,16 @@ internal sealed partial class Room {
     private void Bulkheads(){
         // The two original amber exit markers remain on when the generator stops.
         var amber=Finish("pilot",new(.974f,.562f,.155f),true);
-        ReleaseStation(false,amber);
-        ReleaseStation(true,amber);
-        GuideLight(new(7.869f,1.311f,12.27f));
-        GuideLight(new(6.622f,1.33f,13.688f));
+        if(Layout.Annex){
+            Box("exit marker",new(10.55f,2.285f,12.885f),new(.337f,.086f,.073f),trim);
+            Box("pilot",new(10.55f,2.285f,12.931f),new(.267f,.04f,.024f),amber);
+            GuideLight(new(10.55f,2.21f,13.25f));
+        }else{
+            ReleaseStation(false,amber);
+            ReleaseStation(true,amber);
+            GuideLight(new(7.869f,1.311f,12.27f));
+            GuideLight(new(6.622f,1.33f,13.688f));
+        }
         Tube(new(4.592f,0,16.227f),new(4.592f,.065f,16.227f),.062f,metal);
         // Two low-profile anti-slip mats over the damp concrete on the inner side.
         var rubber=Finish("anti-slip",Color.white);
@@ -124,7 +162,7 @@ internal sealed partial class Room {
             }
         }
         // Cover the end-wall seam and the back of the masonry visible above the gym.
-        Box("utility chase",new(1.64f,1.548f,13.795f),new(.144f,3.138f,1.262f),trim,true);
+        Box("utility chase",new(1.64f,Layout.Annex?1.5585f:1.548f,13.795f),new(.144f,Layout.Annex?3.117f:3.138f,1.262f),trim,true);
         for(int i=0;i<3;i++){
             float y=.518f+i*1.024f;
             Box("fuse cabinet",new(1.721f,y,13.81f),new(.06f,.985f,1.112f),metal);
@@ -145,12 +183,15 @@ internal sealed partial class Room {
                     .localRotation=Quaternion.Euler(0,0,26);
             }
         }
-        Box("east plenum",new(12.505f,2.49f,13.372f),new(1.812f,1.296f,.418f),metal,true);
-        Box("east sill",new(12.505f,1.901f,13.578f),new(1.81f,.046f,.141f),trim);
-        Box("east screen",new(12.514f,2.554f,13.594f),new(1.62f,.974f,.034f),dark);
+        // Keep the return above head height beside HE's entrance.
+        float Height(float y)=>Layout.Annex?3.138f+(y-3.138f)*.72f:y;
+        float scale=Layout.Annex ? .72f : 1f;
+        Box("east plenum",new(12.505f,Height(2.49f),13.372f),new(1.812f,1.296f*scale,.418f),metal,true);
+        Box("east sill",new(12.505f,Height(1.901f),13.578f),new(1.81f,.046f,.141f),trim);
+        Box("east screen",new(12.514f,Height(2.554f),13.594f),new(1.62f,.974f*scale,.034f),dark);
         for(int i=0;i<11;i++)
-            MountedBox("return air",new(12.51f,2.116f+.088f*i,13.636f),new(1.624f,.027f,.089f),trim).localRotation=Quaternion.Euler(33,0,0);
-        foreach(float x in new[]{11.72f,12.503f,13.313f})Box("retainer",new(x,2.55f,13.685f),new(.047f,1.136f,.069f),metal);
+            MountedBox("return air",new(12.51f,Height(2.116f+.088f*i),13.636f),new(1.624f,.027f,.089f),trim).localRotation=Quaternion.Euler(33,0,0);
+        foreach(float x in new[]{11.72f,12.503f,13.313f})Box("retainer",new(x,Height(2.55f),13.685f),new(.047f,1.136f*scale,.069f),metal);
     }
     private void Plumbing(float x){
         float left=x-.63f, right=x+.63f;

@@ -27,7 +27,58 @@ internal static class TomatoPack {
     }
     // Only an EFT inspection panel can own an insert. Backpack and container
     // windows share ItemUiContext but never own one of these panels.
-    private static readonly Dictionary<nint,ItemSpecificationPanel> panels=new();
+    // Leave EFT's camera, lazy loading, rotation and spinner alone. Only withhold the
+    // output of this panel while its pooled model still contains the donor.
+    private sealed class Inspection(ItemSpecificationPanel panel,string code) {
+        internal readonly ItemSpecificationPanel Panel=panel;
+        internal readonly string Code=code;
+        private UnityEngine.UI.RawImage hidden;
+        private float alpha;
+        internal float FollowUntil;
+        private float failureDeadline;
+        internal bool Waiting=>FollowUntil!=0;
+        internal bool Failed(float now){
+            // Only time out an actual attachment failure. Disk load time is unbounded.
+            if(failureDeadline==0)failureDeadline=now+5f;
+            return now>=failureDeadline;
+        }
+        internal void Loading(float now){
+            failureDeadline=0;
+            Cover(now);
+        }
+        internal int Attached;
+        internal void Cover(float now){
+            if(!Waiting)FollowUntil=now+.5f;
+            Attached=-1;
+            var output=Panel._cameraImage;
+            var image=output?._rawImage;
+            if(image==null&&output!=null)image=output.GetComponent<UnityEngine.UI.RawImage>();
+            if(hidden!=image)Unmask();
+            if(image==null)return;
+            // EFT may enable the RawImage when loading finishes. Preserve that state,
+            // raycasts and the source texture, masking only its vertex alpha.
+            var color=image.color;
+            if(color.a==0)return;
+            hidden=image;
+            alpha=color.a;
+            color.a=0;
+            image.color=color;
+        }
+        private void Unmask(){
+            var prior=hidden;
+            hidden=null;
+            if(prior==null)return;
+            var color=prior.color;
+            if(color.a!=0)return;
+            color.a=alpha;
+            prior.color=color;
+        }
+        internal void Reveal(){
+            FollowUntil=failureDeadline=0;
+            Unmask();
+        }
+    }
+    private static readonly Dictionary<nint,Inspection> panels=new();
     private static readonly Dictionary<nint,Display> live=new();
     private static float next;
     private static bool installed,warned;
@@ -55,8 +106,8 @@ internal static class TomatoPack {
         if(live.Remove(id,out var prior))prior.Release();
     }
     private static void Forget(nint id){
-        panels.Remove(id);
-        Release(id);
+        try{Release(id);}
+        finally{if(panels.Remove(id,out var entry))entry.Reveal();}
     }
     private static void Warn(Exception ex){
         if(warned)return;
@@ -69,10 +120,19 @@ internal static class TomatoPack {
             if(__instance==null)return;
             var id=__instance.Pointer;
             // A pooled panel can switch items without being destroyed.
-            if(!Ours(__instance._item?.StringTemplateId)){Forget(id);return;}
-            panels[id]=__instance;
+            var code=__instance._item?.StringTemplateId;
+            if(!Ours(code)){Forget(id);return;}
+            if(!panels.TryGetValue(id,out var entry)||entry.Code!=code){
+                Forget(id);
+                panels[id]=entry=new Inspection(__instance,code);
+            }
+            // Show's postfix runs in the same UI call, before the first frame can draw.
+            entry.Loading(Time.unscaledTime);
             next=0;
-        }catch(Exception ex){Warn(ex);}
+        }catch(Exception ex){
+            if(__instance!=null)Forget(__instance.Pointer);
+            Warn(ex);
+        }
     }
     private static void Closed(ItemSpecificationPanel __instance){
         try{
@@ -80,6 +140,7 @@ internal static class TomatoPack {
         }catch(Exception ex){Warn(ex);}
     }
     internal static void Clear(){
+        foreach(var entry in panels.Values)entry.Reveal();
         panels.Clear();
         foreach(var instance in live.Values)instance.Release();
         live.Clear();
@@ -94,28 +155,54 @@ internal static class TomatoPack {
         next=now+(panels.Count==0?1f:.095f);
         // Preview assets arrive asynchronously. Follow only the actual panels
         // until EFT closes or recycles them. A failed panel cannot poison another.
-        foreach(var (id,panel) in panels){
+        foreach(var (id,entry) in panels){
             try{
-                if(panel==null||!panel.isActiveAndEnabled){Forget(id);continue;}
-                var code=panel._item?.StringTemplateId;
-                if(!Ours(code)){Forget(id);continue;}
-                var view=panel._weaponPreview;
-                if(view==null){Release(id);Pending("preview");continue;}
-                if(view._currentItem!=null && view._currentItem.StringTemplateId!=code){
-                    Release(id);Pending("model switching");continue;
+                var panel=entry.Panel;
+                if(panel==null||panel._item?.StringTemplateId!=entry.Code){Forget(id);continue;}
+                if(!panel.isActiveAndEnabled){
+                    // A newly shown window may be activated at the end of this frame.
+                    if(now<entry.FollowUntil){next=0;continue;}
+                    Forget(id);continue;
                 }
-                var model=view._originalObject;
-                if(model==null&&view._positionedObject!=null)model=view._positionedObject.gameObject;
-                if(model==null||!model.activeInHierarchy){Release(id);Pending("original object");continue;}
+                var view=panel._weaponPreview;
+                var model=view?._originalObject;
+                if(model==null&&view?._positionedObject!=null)model=view._positionedObject.gameObject;
+                if(view==null||model==null||!model.activeInHierarchy||
+                   view._currentItem!=null&&view._currentItem.StringTemplateId!=entry.Code){
+                    entry.Loading(now);
+                    Release(id);
+                    // Briefly follow this panel at frame cadence, then back off on slow loads.
+                    if(now<entry.FollowUntil)next=0;
+                    continue;
+                }
                 if(live.TryGetValue(id,out var prior)){
-                    if(prior.Model==model&&prior.Child!=null&&prior.Code==code)continue;
+                    if(prior.Model==model&&prior.Child!=null&&prior.Code==entry.Code){
+                        if(!entry.Waiting)continue;
+                        // A render texture can still hold the last frame of the previous item.
+                        if(entry.Attached>=0&&entry.Attached!=Time.frameCount)entry.Reveal();
+                        else{entry.Attached=Time.frameCount;next=0;}
+                        continue;
+                    }
                     Release(id);
                 }
+                entry.Cover(now);
                 var cam=view.WeaponPreviewCamera;
-                if(cam==null){Pending("camera");continue;}
-                var d=new Display{Model=model,Code=code};
-                try{if(Build(d,cam))live.Add(id,d);else d.Release();}
-                catch{d.Release();throw;}
+                if(cam==null){
+                    Pending("camera");
+                    if(entry.Failed(now))Forget(id);
+                    continue;
+                }
+                var d=new Display{Model=model,Code=entry.Code};
+                try{
+                    if(!Build(d,cam)){
+                        d.Release();
+                        if(entry.Failed(now))Forget(id);
+                        continue;
+                    }
+                    live.Add(id,d);
+                    entry.Attached=Time.frameCount;
+                    next=0;
+                }catch{d.Release();throw;}
             }catch(Exception ex){
                 Forget(id);
                 Warn(ex);
@@ -214,17 +301,16 @@ internal static class TomatoPack {
         return true;
     }
 
-    internal static Display InHand(int key,Transform root,int layer) {
+    // Only the single fruit is needed at the player's pinch grip. Reuse the
+    // inspection chart and curvature, without settling or building a whole tray.
+    internal static ModelAssets InHand(int key) {
         var shader=Shader.Find("Standard");
         if(shader==null)return null;
-        var d=new Display{Code=key==3?Choice:Regular};
+        var d=ModelAssets.Take(new(key,true,default,default,default));
         try{
-            // The use rig's lid is hinged above the local XY plane, whereas
-            // the inspection tray faces local +Y. Leave the working lid intact.
-            Generate(d,root,new Vector3(0,-.0063f,-.0005f),layer,.16475f,.785f,.17f,shader,true);
-            d.Child.transform.localRotation=Quaternion.Euler(90,0,0);
+            if(d.Mesh==null)BuildTray(d,key==3,.164f,.785f,.024f,shader,true);
             return d;
-        }catch{d.Release();throw;}
+        }catch{ModelAssets.Return(ref d);throw;}
     }
 
     private static void Generate(Display d,Transform t,Vector3 centerPoint,int layer,
@@ -247,7 +333,7 @@ internal static class TomatoPack {
         // The inspection rig has a much harder key than the room. Let a small live
         // diffuse term respond to rotation, with soft cavity light baked into each
         // fruit chart. The same material covers the inset, stems and fruit.
-        var fruit=Pack(grade,h);
+        var fruit=held ? new List<Berry>{new(V.Zero,grade?.090f:.084f)} : Pack(grade,h);
         var random=new System.Random(grade?787:179);
         float J()=>random.NextSingle()-.5f;
         var pixels=new Color32[256*256];
@@ -261,7 +347,7 @@ internal static class TomatoPack {
                 V.Lerp(new V(28,37,8),new V(124,143,50),(px-192)/63f);
             pixels[px+py*256]=Pixel(color+new V(grain));
         }
-        d.Mesh=new Mesh(){name="GH cherry tray"};
+        d.Mesh=new Mesh(){name=held?"GH cherry tomato":"GH cherry tray"};
         int capacity=fruit.Count*800;
         var verts=new List<Vector3>(capacity);var uv=new List<Vector2>(capacity);
         var faces=new List<int>(capacity*6);var normals=new List<Vector3>(capacity);
@@ -275,14 +361,16 @@ internal static class TomatoPack {
         void Quad(int a,int b,int c,int e){Tri(a,b,c);Tri(a,c,e);}
         // The dark liner meets the inside bevel just below the lip.
         float top=rim-.024f;
-        int center=Add(new V(0,OffsetY,top),V.UnitZ,.34f,.935f);
-        for(int i=0;i<72;i++){
-            int arc=i/18;
-            float a=(arc+i%18/17f)*(PI*.5f);
-            var q=new V((arc is 0 or 3?CoreX:-CoreX)+Corner*Cos(a),
-                OffsetY+(arc<2?CoreY:-CoreY)+Corner*Sin(a),top);
-            Add(q,V.UnitZ,.34f+q.X*.69f,.935f+q.Y*.135f);
-            Tri(center,i+1,1+(i+1)%72);
+        if(!held){
+            int center=Add(new V(0,OffsetY,top),V.UnitZ,.34f,.935f);
+            for(int i=0;i<72;i++){
+                int arc=i/18;
+                float a=(arc+i%18/17f)*(PI*.5f);
+                var q=new V((arc is 0 or 3?CoreX:-CoreX)+Corner*Cos(a),
+                    OffsetY+(arc<2?CoreY:-CoreY)+Corner*Sin(a),top);
+                Add(q,V.UnitZ,.34f+q.X*.69f,.935f+q.Y*.135f);
+                Tri(center,i+1,1+(i+1)%72);
+            }
         }
         // Each fruit gets a padded atlas chart. Occlusion is evaluated in the tray's
         // metric space, so the darkening follows actual neighbours and the lip.
@@ -341,14 +429,14 @@ internal static class TomatoPack {
                 V point=c+r*off;
                 var normal=V.Normalize(heading*(sine-.59f*polar*sine/(sine+.025f))
                     +n*(-cosine/ellipse)+(.048f*Sin(5*v+rot)*sine*sine)*(b*Cos(v)-a*Sin(v)));
-                float ao=Occlusion(i,point,normal);
-                float lit=.58f+.34f*Max(0,V.Dot(normal,key))+.075f*normal.Z+.082f*Max(0,V.Dot(normal,bounce));
+                float ao=held?1:Occlusion(i,point,normal);
+                float lit=held?.97f:.58f+.34f*Max(0,V.Dot(normal,key))+.075f*normal.Z+.082f*Max(0,V.Dot(normal,bounce));
                 float star=stalk?Math.Clamp((fraction-.79f)*5+(.14f*lobe),0,1):0;
                 V baseColor=V.Lerp(hue,new V(119,78,21),star*.57f);
                 float freckle=(q==0||q==sectors||sine==0)?0:J()*8;
                 baseColor+=new V(freckle+5*lobe*sine,freckle*.52f+3*lobe*sine,freckle*.35f);
-                float highlight=Pow(Max(0,V.Dot(normal,spec)),63);
-                float side=Pow(Max(0,V.Dot(normal,bounce)),92);
+                float highlight=held?0:Pow(Max(0,V.Dot(normal,spec)),63);
+                float side=held?0:Pow(Max(0,V.Dot(normal,bounce)),92);
                 var bloom=.89f+.072f*Sin(6*v+rot+s)*Sin(s*8)+.067f*Cos(11*v+3*s+rot)*sine;
                 var color=(baseColor*lit*bloom+new V(65,70,61)*highlight+new V(31,32,30)*side)*ao;
                 if(sine>.15f && Sin(17*v+rot)*Cos(19*s+rot)>.975f)color=V.Lerp(color,new V(123,87,52)*ao,.46f);

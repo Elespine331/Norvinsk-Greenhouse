@@ -19,11 +19,10 @@ Map("cuticle",512,finish);Map("cherries",256,Plot.CherryMap());
 
 var done=new HashSet<CropFile>();
 int overrides=0;
-foreach(bool low in new[]{false,true})for(int crop=0;crop<9;crop++){
-    int first=crop<7?0:crop-3;
-    int last=crop<7?3:first;
-    for(int slot=first;slot<=last;slot++)
-    for(int phase=1;phase<=(crop is 0 or 8?8:5);phase++){
+foreach(bool low in new[]{false,true})for(int crop=0;crop<FarmSpecies.Count;crop++){
+    for(int slot=0;slot<FarmSpecies.Slots;slot++)
+    if(FarmSpecies.Supports(crop,slot))
+    for(int phase=1;phase<=(FarmSpecies.Repeats(crop)?8:5);phase++){
         var key=CropFile.Select(crop,slot,phase>6?phase-4:phase,phase>6,low);
         if(!done.Add(key))continue;
         string path=Path.Combine(root,key.Relative);
@@ -41,7 +40,7 @@ foreach(bool low in new[]{false,true})for(int crop=0;crop<9;crop++){
         catch(Exception e){throw new InvalidDataException(key.Relative,e);}
     }
 }
-if(done.Count!=254)throw new InvalidDataException("Unexpected plot count");
+if(done.Count!=378)throw new InvalidDataException("Unexpected plot count");
 Console.WriteLine($"Baked and verified {done.Count} GLBs ({overrides} overrides) + 4 surface maps");
 
 static void WriteGlb(string path,CropFile key,Plot plot){
@@ -73,7 +72,8 @@ static void WriteGlb(string path,CropFile key,Plot plot){
         primitives.Add(new{ attributes=attrs,indices=Channel(g.indices,"SCALAR"),material=materials.Count,mode=4 });
         float[] color=surface switch{
             9=>[.63f,.078f,.022f,1],1=>[.23f,.012f,.042f,1],4=>[.86f,.21f,.02f,1],
-            5=>[.6f,.36f,.105f,1],_=>[.095f,.28f,.04f,1]
+            5=>[.6f,.36f,.105f,1],10=>[.84f,.74f,.57f,1],11=>[.66f,.026f,.089f,1],
+            12=>[.88f,.045f,.012f,1],13=>[.76f,.016f,.032f,1],_=>[.095f,.28f,.04f,1]
         };
         materials.Add(new{ name=CropFile.MaterialName(surface),
             pbrMetallicRoughness=new{baseColorFactor=color,metallicFactor=0,roughnessFactor=.79f} });

@@ -1,4 +1,5 @@
 using UnityEngine;
+using V=System.Numerics.Vector3;
 
 namespace GreenhouseLab;
 
@@ -12,6 +13,12 @@ internal sealed partial class Room {
         closure.transform.SetParent(root.transform,false);
         equipmentParent=closure.transform;
         try{
+            if(Layout.Annex){
+                // The east aisle reaches the back of the wet bay. Keep that
+                // footprint occupied until ShowEquipment swaps in the racks.
+                Box("reserve service bay",new(7.30f,1.2115f,18.5025f),new(4.176f,2.423f,4.095f),concrete,true);
+                Box("seal lintel",new(7.30f,2.3315f,16.406f),new(1.32f,.183f,.098f),concrete);
+            }
             Box("future extension inset",new(7.30f,1.12f,16.325f),new(1.28f,2.24f,.045f),paint,true);
             foreach(float x in new[]{6.64f,7.96f})Box("sealed edge",new(x,1.15f,16.28f),new(.082f,2.30f,.131f),metal);
             foreach(float y in new[]{1.06f,2.27f})Box("bracing",new(7.30f,y,16.264f),new(1.41f,.082f,.145f),metal,true);
@@ -28,6 +35,26 @@ internal sealed partial class Room {
                 Fix(new(7.3f+.631f*side,y,16.1915f),Vector3.back,.015f,0);
             BakeHardware();
         }finally{equipmentParent=null;}
+    }
+
+    // Close the reveal between the inner ceiling and the higher overview
+    // mask at oblique viewing angles. HE supplies its own outer shell.
+    private void WetBayReturns(){
+        const float y=2.36f,height=.755f;
+        var batch=Batch(dark);
+        V a=new(WallOpenings.WetLeft,y,WallOpenings.WetFront), b=new(WallOpenings.WetRight,y,WallOpenings.WetFront),
+          c=new(WallOpenings.WetRight,y,WallOpenings.WetBack), d=new(WallOpenings.WetLeft,y,WallOpenings.WetBack);
+        Edge(a,b);Edge(b,c);Edge(c,d);Edge(d,a);
+        void Edge(V from,V to){
+            int k=batch.positions.Count;
+            V t=V.Normalize(to-from), n=V.Cross(t,V.UnitY), up=V.UnitY*height;
+            float width=(to-from).Length();
+            batch.Put(from,n,t,1,0,0);
+            batch.Put(to,n,t,1,width,0);
+            batch.Put(to+up,n,t,1,width,height);
+            batch.Put(from+up,n,t,1,0,height);
+            batch.Quad(k,k+1,k+2,k+3);
+        }
     }
 
     private void HydroBay(){
@@ -47,18 +74,23 @@ internal sealed partial class Room {
         var ao=new Footprints();
         // Original basement wall at Z=16.357. The existing ground plane
         // behind it is a layer-0 quad. Provide independent layer-18 support.
-        Box("wet deck",new(7.30f,-.045f,18.435f),new(4.125f,.100f,4.16f),floor,true);
-        Box("transition plate",new(7.30f,-.017f,16.37f),new(1.257f,.06f,.372f),hydroSteel,true);
-        Box("door head",new(7.30f,2.332f,16.361f),new(1.437f,.174f,.224f),hydroBlue,true);
+        // HE already supplies a solid floor. Our partition backs both cheeks.
+        Box("wet deck",new(7.30f,-.045f,18.435f),new(4.125f,.100f,4.16f),floor,!Layout.Annex);
+        Box("transition plate",new(7.30f,-.017f,16.37f),new(1.257f,.06f,.372f),hydroSteel,!Layout.Annex);
+        if(Layout.Annex)Box("door head",new(7.30f,2.332f,16.347f),new(1.32f,.174f,.216f),hydroBlue,true);
+        else Box("door head",new(7.30f,2.332f,16.361f),new(1.437f,.174f,.224f),hydroBlue,true);
         Box("door return",new(7.30f,2.273f,16.433f),new(1.397f,.096f,.106f),hydroWhite);
-        Box("hydro cap",new(7.30f,2.383f,18.45f),new(4.15f,.080f,4.16f),lining,true);
-        Box("wet wall",new(7.3f,1.17f,20.505f),new(4.16f,2.362f,.09f),lining,true);
+        if(Layout.Annex)Box("hydro cap",new(7.30f,2.383f,18.4925f),new(4.15f,.080f,4.075f),lining,true);
+        else Box("hydro cap",new(7.30f,2.383f,18.45f),new(4.15f,.080f,4.16f),lining,true);
+        if(!Layout.Annex)WetBayReturns();
+        float wallY=Layout.Annex?1.1715f:1.17f, wallHeight=Layout.Annex?2.343f:2.362f;
+        Box("wet wall",new(7.3f,wallY,20.505f),new(4.16f,wallHeight,.09f),lining,true);
         foreach(int d in new[]{-1,1}){
             float X(float x)=>7.3f+x*d;
             Box("reveal",new(X(.623f),1.122f,16.352f),new(.072f,2.244f,.212f),hydroSteel,true);
             Box("reveal lip",new(X(.658f),1.122f,16.236f),new(.135f,2.244f,.023f),hydroBlue);
-            Box("wet return",new(X(1.326f),1.17f,16.41f),new(1.40f,2.362f,.10f),lining,true);
-            Box("wet side",new(X(2.044f),1.17f,18.46f),new(.088f,2.362f,4.01f),lining,true);
+            if(!Layout.Annex)Box("wet return",new(X(1.326f),1.17f,16.41f),new(1.40f,2.362f,.10f),lining,true);
+            Box("wet side",new(X(2.044f),wallY,Layout.Annex?18.4575f:18.46f),new(.088f,wallHeight,Layout.Annex?4.005f:4.01f),lining,true);
             for(int j=0;j<6;j++) Fix(new(X(.653f),.085f+j*.407f,16.223f),Vector3.back,.009f,2);
             foreach(float y in new[]{.136f,.367f,1.844f,2.075f}){
                 Box("reveal splice",new(X(.653f),y,16.219f),new(.12f,.053f,.012f),hydroWhite);

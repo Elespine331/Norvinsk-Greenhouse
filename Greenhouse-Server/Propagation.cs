@@ -9,22 +9,14 @@ namespace Norvinsk.Harvest;
 internal static class Propagation
 {
     // One ordinary portion goes to propagation, regardless of the entry point.
-    private static readonly int[] Packets = [5, 6, 6, 3, 6, 3, 6, 6, 5];
-    internal static int Count(int crop) => Packets[crop];
-    private static KitchenPlan Recover(int crop, string id, int minutes) =>
-        new KitchenPlan(id, Produce.SeedFor(crop), 1, minutes, Count(crop), Produce.Harvested(crop)) { Bench = true };
-    internal static readonly KitchenPlan[] Plans =
-    [
-        Recover(0, "411", 5),
-        Recover(1, "403", 60),
-        Recover(2, "404", 90),
-        Recover(3, "405", 15),
-        Recover(4, "406", 60),
-        Recover(5, "407", 15),
-        Recover(6, "408", 45),
-        Recover(7, "409", 60),
-        Recover(8, "412", 5)
-    ];
+    internal static int Count(int crop) => FarmSpecies.SeedCount(crop);
+    private static KitchenPlan Recover(int crop)
+    {
+        var number = FarmSpecies.BenchNumber(crop).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+        return new KitchenPlan(number, Produce.SeedFor(crop), 1, Produce.Growth(crop).BenchMinutes,
+            Count(crop), Produce.Harvested(crop)) { Bench = true };
+    }
+    internal static readonly KitchenPlan[] Plans = Enumerable.Range(0, Produce.Count).Select(Recover).ToArray();
     internal static readonly HashSet<MongoId> Ids = Plans.Select(plan => plan.Id).ToHashSet();
     private static Production? Lot(PmcData pmc, KitchenPlan plan) =>
         pmc.Hideout?.Production?.GetValueOrDefault(plan.Id) is { SptIsComplete: not true } p &&

@@ -47,7 +47,8 @@ internal sealed partial class Room {
     void Point(string name,Vector3 at,float intensity,float range,Color color){
         var go=new GameObject(name);
         go.transform.SetParent(AssemblyRoot,false);
-        go.transform.position=at;
+        if(Layout.Annex)go.transform.localPosition=at;
+        else go.transform.position=at;
         var light=go.AddComponent<Light>();
         light.type=LightType.Point;
         light.shadows=LightShadows.None;
@@ -73,39 +74,42 @@ internal sealed partial class Room {
         off=Finish("lamp off",new(.36f,.38f,.37f));
         rust=Finish("corrosion",new(.49f,.23f,.10f));
         BindExistingFinishes();
-        // Existing gym wall is about 41 cm thick. Cover the cut faces on both sides.
-        Box("sill",new(7.30f,-.055f,12.985f),new(1.26f,.12f,.56f),metal,true);
-        Box("lintel",new(7.30f,2.29f,12.985f),new(1.39f,.09f,.49f),slab,true);
-        foreach(int side in new[]{-1,1}){
-            var x=7.30f+.617f*side;
-            Box("jamb",new(x,1.14f,12.985f),new(.066f,2.28f,.49f),slab,true);
-            foreach(float z in new[]{12.745f,13.215f}){
-                Box("frame",new(x,1.14f,z),new(.106f,2.28f,.045f),metal);
-                for(int i=0;i<3;i++)Box("safety band",new(x,.62f+i*.14f,z-.024f),new(.108f,.065f,.004f),edging);
+        if(Layout.Annex)AnnexBacking();
+        else{
+            // Existing gym wall is about 41 cm thick. Cover the cut faces on both sides.
+            Box("sill",new(7.30f,-.055f,12.985f),new(1.26f,.12f,.56f),metal,true);
+            Box("lintel",new(7.30f,2.29f,12.985f),new(1.39f,.09f,.49f),slab,true);
+            foreach(int side in new[]{-1,1}){
+                var x=7.30f+.617f*side;
+                Box("jamb",new(x,1.14f,12.985f),new(.066f,2.28f,.49f),slab,true);
+                foreach(float z in new[]{12.745f,13.215f}){
+                    Box("frame",new(x,1.14f,z),new(.106f,2.28f,.045f),metal);
+                    for(int i=0;i<3;i++)Box("safety band",new(x,.62f+i*.14f,z-.024f),new(.108f,.065f,.004f),edging);
+                }
             }
-        }
-        Box("transom",new(7.30f,2.292f,12.735f),new(1.38f,.117f,.053f),metal);
-        Box("sliding rail",new(7.98f,2.35f,TrackZ),new(2.8f,.12f,.13f),metal);
-        Box("rail slot",new(7.98f,2.29f,TrackZ),new(2.73f,.012f,.055f),dark);
-        for(int i=0;i<5;i++){
-            float x=6.673f+.644f*i;
-            Box("rail mounting shoe",new(x,2.355f,13.248f),new(.118f,.17f,.138f),trim);
-            Fix(new(x,2.35f,TrackZ+.065f),Vector3.forward,.015f,3);
-        }
-        door=new GameObject("GH sliding door").transform;
-        door.SetParent(root.transform,false);door.position=new(8.64f,0,TrackZ);
-        foreach(float dx in new[]{-.434f,.434f}){
-            Box("trolley hanger",new(dx,2.271f,0),new(.112f,.052f,.029f),trim,false,door);
-            Box("hanger strap",new(dx,2.212f,.038f),new(.106f,.122f,.014f),metal,false,door);
-        }
-        Box("panel",new(0,1.135f,0),new(1.27f,2.25f,.071f),paint,true,door);
-        foreach(float z in new[]{-.045f,.045f}) {
-            foreach(float y in new[]{.12f,1.09f,2.16f})Box("rib",new(0,y,z),new(1.22f,.05f,.03f),metal,false,door);
+            Box("transom",new(7.30f,2.292f,12.735f),new(1.38f,.117f,.053f),metal);
+            Box("sliding rail",new(7.98f,2.35f,TrackZ),new(2.8f,.12f,.13f),metal);
+            Box("rail slot",new(7.98f,2.29f,TrackZ),new(2.73f,.012f,.055f),dark);
+            for(int i=0;i<5;i++){
+                float x=6.673f+.644f*i;
+                Box("rail mounting shoe",new(x,2.355f,13.248f),new(.118f,.17f,.138f),trim);
+                Fix(new(x,2.35f,TrackZ+.065f),Vector3.forward,.015f,3);
+            }
+            door=new GameObject("GH sliding door").transform;
+            door.SetParent(root.transform,false);door.position=new(8.64f,0,TrackZ);
+            foreach(float dx in new[]{-.434f,.434f}){
+                Box("trolley hanger",new(dx,2.271f,0),new(.112f,.052f,.029f),trim,false,door);
+                Box("hanger strap",new(dx,2.212f,.038f),new(.106f,.122f,.014f),metal,false,door);
+            }
+            Box("panel",new(0,1.135f,0),new(1.27f,2.25f,.071f),paint,true,door);
+            foreach(float z in new[]{-.045f,.045f}) {
+                foreach(float y in new[]{.12f,1.09f,2.16f})Box("rib",new(0,y,z),new(1.22f,.05f,.03f),metal,false,door);
+            }
         }
         for(int i=0;i<3;i++){
             float x=3.33f+i*3.94f;
             foreach(float dx in new[]{-.49f,.49f})
-                Box("lamp standoff",new(x+dx,3.093f,14.44f),new(.085f,.056f,.146f),trim);
+                Box("lamp standoff",new(x+dx,Layout.Annex?3.13f:3.093f,14.44f),new(.085f,Layout.Annex ? .14f : .056f,.146f),trim);
             Box("ceiling strip",new(x,3.014f,14.44f),new(1.35f,.12f,.29f),metal);
             lamps.Add(MountedBox("diffuser",new(x,2.94f,14.44f),new(1.26f,.031f,.218f),warm).GetComponent<MeshRenderer>());
             Point("GH luminaire",new(x,2.39f,14.515f),1.69f,4.80f,new(1f,.922f,.793f));

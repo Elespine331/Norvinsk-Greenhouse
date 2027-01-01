@@ -7,6 +7,7 @@
     <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Greenhouse/FarmSpecies.cs" Link="FarmSpecies.cs" />
     <Compile Include="../Greenhouse/CropFile.cs" Link="CropFile.cs" />
   </ItemGroup>
 </Project>

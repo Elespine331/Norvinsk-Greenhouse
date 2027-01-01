@@ -80,7 +80,7 @@ internal sealed partial class Plot {
 
     // Parametric leaf or closed sweep. For a sweep, u increases about its
     // axis using a right-handed basis, so du cross dv points outwards.
-    private void BotanicalGrid(Geometry b,int tile,int w,int h,bool closed,Func<float,float,V> point){
+    private (int Width,int Height) BotanicalGrid(Geometry b,int tile,int w,int h,bool closed,Func<float,float,V> point){
         if(Low){
             // Retain the midrib of an open leaf and the seam on a closed sweep.
             if(closed && w>=6)w=(3*w+1)/4;
@@ -110,6 +110,7 @@ internal sealed partial class Plot {
                 }
             }
         }
+        return (w,h);
     }
 
     private void HydroLettuce(float x,float y,float z,int seed,float growth){

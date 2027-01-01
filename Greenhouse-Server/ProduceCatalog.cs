@@ -194,5 +194,17 @@ public sealed partial class ProduceRegistration
                 ["en"] = Label("Hand-selected mini cucumbers", "Cucumbers+", "Plump and juicy, with a crunch at the slightest bite. An old PMC advises against eating these anywhere near the enemy. They're louder than you'd think."),
                 ["ru"] = Label("Отборные мини-огурцы", "Огурцы+", "Крепкие, сочные огурчики. Чуть надкусишь — уже хрустят. Один ветеран ЧВК советует не есть их вблизи противника. Хрустят они куда громче, чем кажется.")
             }),
+        // 9
+        new("gh_garlic", 4_500, 45_000, 1, 1, .15, 12, 4, 15, 5,
+            HarvestLabel("garlic_seed"), HarvestLabel("garlic"), HarvestLabel("garlic_choice"), SeedWeight: .08),
+        // 10
+        new("gh_radish", 4_000, 38_000, 1, 1, .19, 10, 18, 13, 22,
+            HarvestLabel("radish_seed"), HarvestLabel("radish"), HarvestLabel("radish_choice")),
+        // 11
+        new("gh_pepper", 6_000, 85_000, 1, 1, .34, 23, 25, 28, 31,
+            HarvestLabel("pepper_seed"), HarvestLabel("pepper"), HarvestLabel("pepper_choice")),
+        // 12
+        new("gh_strawberry", 7_500, 125_000, 1, 1, .27, 28, 32, 35, 40,
+            HarvestLabel("strawberry_seed"), HarvestLabel("strawberry"), HarvestLabel("strawberry_choice"), SeedWeight: .12),
     ];
 }

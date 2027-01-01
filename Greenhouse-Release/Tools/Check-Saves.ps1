@@ -24,21 +24,22 @@ function New-GreenhouseIndex {
     $food = '676900000000000000000'
     foreach ($n in 71,72,73,75) { $index[$base + $n] = 'Item' }
     foreach ($n in 74,76)      { $index[$base + $n] = 'Trade' }
-    foreach ($n in 1..8) {
-        foreach ($k in 1..3) { $index[$crop + '0' + $n + $k] = 'Item' }
-        $index[$crop + '0' + $n + '4'] = 'Trade'
-        $index['676a0000000000000000000' + $n] = 'Trade'
+    foreach ($n in 1..8) { $index['676a0000000000000000000' + $n] = 'Trade' }
+    # Item suffixes follow FarmSpecies.ArtKey. The 09x range is reserved for nutrient.
+    foreach ($stem in '01','02','03','04','05','06','07','08','20','21','22','23') {
+        foreach ($k in 1..3) { $index[$crop + $stem + $k] = 'Item' }
+        $index[$crop + $stem + '4'] = 'Trade'
     }
     $index[$crop + '091'] = 'Item'
     $index[$crop + '094'] = 'Trade'
-    foreach ($n in 101,102,103,104,105,106,107,501,502) { $index[$food + $n] = 'Item' }
+    foreach ($n in (101..111) + @(501,502)) { $index[$food + $n] = 'Item' }
 
     # Beds.cs uses three legacy tomato IDs on the first plot. Only soil has gold variants.
     foreach ($slot in 0..3) {
-        foreach ($plant in 0..6) {
-            $last = if ($plant -eq 0) { 3 } else { 1 }
+        foreach ($plant in (0..6) + @(9,10,11)) {
+            $last = if ($plant -in 0,11) { 3 } else { 1 }
             foreach ($batch in 1..$last) {
-                $tail = [string]$slot + '0' + $plant + $batch
+                $tail = [string]$slot + $plant.ToString('D2', [Globalization.CultureInfo]::InvariantCulture) + $batch
                 if ($slot -eq 0 -and $plant -eq 0) { $id = $base + '8' + $batch }
                 else { $id = '67670000000000000008' + $tail }
                 $index[$id] = 'Recipe'
@@ -46,11 +47,12 @@ function New-GreenhouseIndex {
             }
         }
     }
-    foreach ($tail in '4071','5081','5082') { $index['67670000000000000008' + $tail] = 'Recipe' }
-    foreach ($n in (201..207) + @(302,303,304,306) + (401..412) + (601..603)) {
+    # H1 lettuce and strawberries, H2 cucumbers.
+    foreach ($tail in '4071','4121','4122','4123','5081','5082') { $index['67670000000000000008' + $tail] = 'Recipe' }
+    foreach ($n in (201..211) + @(302,303,304,306) + (401..416) + (601..603)) {
         $index[$food + $n] = 'Recipe'
     }
-    if ($index.Count -ne 158 -or @($index.Keys | Where-Object { $_.Length -ne 24 }).Count) {
+    if ($index.Count -ne 229 -or @($index.Keys | Where-Object { $_.Length -ne 24 }).Count) {
         throw 'Index'
     }
     return $index

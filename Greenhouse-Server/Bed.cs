@@ -270,7 +270,7 @@ public sealed class BedRouter(JsonUtil json,ProfileHelper profiles) : StaticRout
             }
             var stock=cmd?.Panel==true ? StashCounts.Read(p) : null;
             return JsonSerializer.Serialize(new { result,power=TomatoBed.Power(p),hydro=TomatoBed.Hydro(p),
-                build=Homestead.Snapshot(p,cmd?.Panel==true),stock=stock?[..12],goldStock=stock?[12]??0,
+                build=Homestead.Snapshot(p,cmd?.Panel==true),stock=stock?[..^1],goldStock=stock?[^1]??0,
                 beds=Enumerable.Range(0,TomatoBed.Slots).Select(i=>TomatoBed.Snapshot(p,i)),
                 bench=Propagation.Snapshot(p,cmd?.Panel==true),schemes=TomatoBed.Schemes });
         }

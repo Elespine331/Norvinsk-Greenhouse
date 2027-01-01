@@ -9,6 +9,7 @@ internal sealed partial class Room {
     // game and are never modified, written to the cache or released by Room.
     private void BindExistingFinishes(){
         Material Native(int slot,string name,Material fallback){
+            if(Layout.Annex)return fallback;
             try{
                 var list=Find(shell,"Basement_Room_LOD0").GetComponent<MeshRenderer>().sharedMaterials;
                 if(slot<list.Length && list[slot]!=null && list[slot].name.StartsWith(name,StringComparison.OrdinalIgnoreCase)

@@ -65,7 +65,10 @@ internal sealed partial class Room {
         holder.SetParent(AssemblyRoot,false);
         holder.localPosition=new(face+sign*.0012f,y,z);
         holder.localRotation=Quaternion.Euler(0,-sign*90f,greens?1.3f:-1.65f);
-        Label(greens?"wetleaf":"wetvine",Vector3.zero,.255f,.083f,false,holder);
+        // H1 takes either low-growing crop. Use the same replaceable stock
+        // card as the soil plots, while H2 keeps its permanent trellis note.
+        if(greens)tags[4]=Label("ghfield"+BlankCard,Vector3.zero,.255f,.083f,false,holder);
+        else Label("wetvine",Vector3.zero,.255f,.083f,false,holder);
         foreach(int d in new[]{-1,1}){
             var anchor=new V(face+.0012f*sign,y+(greens?.009f:-.008f)*d,z+d*sign*.1275f);
             Tack(d==1&&!greens?hydroBlue:masking,anchor,sign*V.UnitZ,.0012f,.024f,.37f*d,d);
@@ -130,7 +133,7 @@ internal sealed partial class Room {
                 .localRotation=Quaternion.Euler(0,-6,-11);
             Tube(new(x,y-.003f,z),new(x,y+.003f,z),.009f,masking,10);
         }
-        // The patched top return is in front of the lettuce rack. Cover
+        // The patched top return is in front of the low rack. Cover
         // the old hose join with insulation and two worm-drive bands.
         const float rx=6.111f,rz=16.676f;
         Tube(new(rx,1.014f,rz),new(rx,1.124f,rz),.0196f,hydroBlue,20);

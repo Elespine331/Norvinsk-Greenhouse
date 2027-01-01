@@ -3,12 +3,14 @@ using Il2CppInterop.Runtime.InteropTypes.Arrays;
 namespace GreenhouseLab;
 
 internal sealed partial class Room {
-    readonly MeshRenderer[] tags = new MeshRenderer[4];
-    readonly Material[] handwriting=new Material[14];
+    // Crop cards in species order, one blank, then the four soil plot numbers.
+    private const int BlankCard=FarmSpecies.Count,FirstPlotCard=BlankCard+1;
+    readonly MeshRenderer[] tags=new MeshRenderer[FarmSpecies.Slots];
+    readonly Material[] handwriting=new Material[FirstPlotCard+PlantOptions.SoilSlots];
     private void FieldCards(){
         using var files=new BinaryReader(typeof(Room).Assembly.GetManifestResourceStream("Greenhouse.SeedLabels"));
         int w=files.ReadInt32(),h=files.ReadInt32(),n=files.ReadInt32();
-        if(w!=384||h!=124||n!=14)throw new InvalidDataException("Field cards");
+        if(w!=384||h!=124||n!=handwriting.Length)throw new InvalidDataException("Field cards");
         var pixels=new Il2CppStructArray<Color32>(w*h);
         for(int i=0;i<n;i++){
             var tex=Own(new Texture2D(w,h,TextureFormat.RGBA32,true,false,false));
@@ -36,8 +38,8 @@ internal sealed partial class Room {
             float u=x+(j==0?-.408f:.408f);
             Box("card pocket",new(u,.871f,15.207f),new(.315f,.08f,.018f),trim);
             Box("card lip",new(u,.837f,15.196f),new(.299f,.006f,.007f),metal);
-            Label("ghfield"+(10+i),new(u-.089f,.872f,15.196f),.084f,.043f);
-            tags[i]=Label("ghfield9",new(u+.044f,.872f,15.196f),.17f,.054f);
+            Label("ghfield"+(FirstPlotCard+i),new(u-.089f,.872f,15.196f),.084f,.043f);
+            tags[i]=Label("ghfield"+BlankCard,new(u+.044f,.872f,15.196f),.17f,.054f);
             foreach(int side in new[]{-1,1}) Fix(new(u+side*.144f,.875f,15.197f),Vector3.back,.0048f,2);
         }
     }

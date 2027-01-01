@@ -29,7 +29,7 @@ public static class Produce
     public const int TomatoPrice = 75_000;
     public const int ChoicePrice = TomatoPrice * 5 / 4;
 
-    public const int Count = 9;
+    public const int Count = FarmSpecies.Count;
     public const string Gold = "676900000000000000000502";
     public const string RawPotato = "676900000000000000000501";
     public static string Harvested(int crop) => crop == 3 ? RawPotato : Food(crop, false);
@@ -38,18 +38,30 @@ public static class Produce
     public const string NutrientOffer = Prefix + "094";
     public const int NutrientPrice = 9_000;
 
-    // Save and inventory IDs are stable. Never reuse or renumber an existing crop.
-    // Suffix 01x through 08x: seed, common, choice, then Jaeger's seed offer.
-    private static string NewId(int crop, int slot)
-    {
-        if (crop < 1 || crop >= Count) throw new ArgumentOutOfRangeException(nameof(crop));
-        return Prefix + (crop * 10 + slot).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
-    }
+    // The shared mapping preserves the original tomato IDs and leaves 091/094 for nutrient.
+    public static string SeedFor(int crop) => FarmSpecies.ItemId(crop, 1);
+    public static string Food(int crop, bool choice) => FarmSpecies.ItemId(crop, choice ? 3 : 2);
+    internal static string OfferFor(int crop) => FarmSpecies.ItemId(crop, 4);
 
-    public static string SeedFor(int crop) => crop == 0 ? Seed : NewId(crop, 1);
-    public static string Food(int crop, bool choice) =>
-        crop == 0 ? (choice ? Choice : Tomato) : NewId(crop, choice ? 3 : 2);
-    internal static string OfferFor(int crop) => crop == 0 ? SeedOffer : NewId(crop, 4);
+    // Time for the initial planting, fresh portions per batch and propagation time.
+    // Subsequent batches on a retained plant take four hours before any G-02 bonus.
+    internal static (int FirstHours, int Yield, int BenchMinutes) Growth(int crop) => crop switch
+    {
+        0  => (6, 2,  5), // Tomato
+        1  => (5, 2, 60), // Beet
+        2  => (7, 1, 90), // Cabbage
+        3  => (6, 3, 15), // Potato
+        4  => (4, 2, 60), // Carrot
+        5  => (5, 2, 15), // Onion
+        6  => (3, 3, 45), // Dill
+        7  => (4, 3, 60), // Lettuce
+        8  => (5, 2,  5), // Cucumber
+        9  => (4, 3, 10), // Garlic
+        10 => (2, 3, 30), // Radish
+        11 => (6, 2, 15), // Sweet pepper
+        12 => (7, 2, 30), // Strawberry
+        _ => throw new ArgumentOutOfRangeException(nameof(crop))
+    };
 }
 
 // Register before post-DB work, the handbook, profiles, and trader restock caches.
@@ -82,8 +94,11 @@ public sealed partial class ProduceRegistration(
         var ids = HarvestSupply.Foods.Concat(HarvestSupply.Supplies).Append((MongoId)Produce.Gold).ToArray();
         MongoId[] offers = [Produce.MediumOffer, Produce.NutrientOffer,
             .. Enumerable.Range(0, Produce.Count).Select(i => (MongoId)Produce.OfferFor(i))];
-        if (Crops.Length != Produce.Count || ids.Concat(offers).Distinct().Count() != Produce.Count * 4 + 6 + DishCount
-            || ids.Any(templates.Items.ContainsKey) || shelf.Items.Any(i => offers.Contains(i.Id))
+        if (Crops.Length != Produce.Count || Crops.Where((crop, i) => crop.Code != "gh_" + FarmSpecies.Code(i)).Any())
+            throw new InvalidOperationException("Greenhouse crop order differs from the shared item catalog");
+        var reserved = ids.Concat(offers).ToHashSet();
+        if (reserved.Count != Produce.Count * 4 + 6 + DishCount
+            || reserved.Any(templates.Items.ContainsKey) || shelf.Items.Any(i => reserved.Contains(i.Id))
             || offers.Any(shelf.BarterScheme.ContainsKey) || offers.Any(shelf.LoyalLevelItems.ContainsKey))
             throw new InvalidOperationException("Greenhouse item or offer ID is already in use or invalid");
         string[] sources = [TeaPacket, SodaPacket, Buckwheat, PlasticBottle, SaladBox, Iskra];
@@ -93,7 +108,7 @@ public sealed partial class ProduceRegistration(
         Register(Produce.Medium, SodaPacket, Household, Produce.MediumPrice, "gh_tomato_medium",
             Supply("orange", .58), new()
             {
-                ["en"] = Label("Fortified potting mix", "Potting mix",
+                ["en"] = Label("Fortified potting mix", "Soil",
                     "A bag of potting soil with slow-release fertilizer mixed in. Each plot takes one bag and a full 0.6 L bottle of water per crop. Who'd have thought the day would come when you'd have to pay for a bag of dirt in Tarkov?"),
                 ["ch"] = Label("温室肥料土包", "肥料土",
                     "一包掺了缓释肥的栽培土。每个土格每茬用一包，另需一满瓶0.6升水。谁能想到有一天，在塔科夫连一包泥巴都要花钱买。"),
@@ -103,22 +118,25 @@ public sealed partial class ProduceRegistration(
         Register(Produce.Nutrient, PlasticBottle, Household, Produce.NutrientPrice, "gh_hydro_concentrate",
             Supply("violet", .36), new()
             {
-                ["en"] = Label("Hydroponic nutrient concentrate (single dose)", "Concentrate",
+                ["en"] = Label("Hydroponic nutrient concentrate (single dose)", "Nutrient",
                     "Mineral concentrate in an old soda bottle. Dilute one bottle to make one batch. Someone went over the words “НЕ ПИТЬ” (DO NOT DRINK) three times to make them stand out. Apparently, once wasn't enough."),
                 ["ch"] = Label("水培浓缩营养液（单次稀释）", "营养液",
                     "装在旧饮料瓶里的矿物质浓缩液，每瓶供一次稀释。瓶身上的「НЕ ПИТЬ（不要喝）」被特意描粗了三遍。据说第一遍不够明显。"),
-                ["ru"] = Label("Концентрат для гидропоники (одна доза)", "Концентрат",
+                ["ru"] = Label("Концентрат для гидропоники (одна доза)", "Раствор",
                     "Минеральный концентрат для гидропоники в старой бутылке из-под лимонада. Одной бутылки хватит на одну порцию раствора. Надпись «НЕ ПИТЬ» трижды обвели жирным маркером. Говорят, с первого раза кто-то не разглядел.")
             });
         for (int i = 0; i < Crops.Length; i++)
         {
             var crop = Crops[i];
+            var plantingStock = Supply("blue", crop.SeedWeight);
+            // Keep the inherited dimensions of packets already present in saves.
+            if (i >= 9) plantingStock.Width = plantingStock.Height = 1;
             Register(Produce.SeedFor(i), crop.SeedSource, Household, crop.SeedCost, crop.Code + "_seed",
-                Supply("blue", crop.SeedWeight), crop.SeedLabel);
+                plantingStock, crop.SeedLabel);
             Register(Produce.Food(i, false), crop.FoodSource, Food, crop.Price, crop.Code,
-                Fruit("green", crop, crop.Energy, crop.Water), crop.Normal);
+                Fruit("green", i, crop, crop.Energy, crop.Water), crop.Normal);
             Register(Produce.Food(i, true), crop.FoodSource, Food, crop.Price * 5 / 4, crop.Code + "_choice",
-                Fruit("yellow", crop, crop.ChoiceEnergy, crop.ChoiceWater), crop.Choice);
+                Fruit("yellow", i, crop, crop.ChoiceEnergy, crop.ChoiceWater), crop.Choice);
         }
 
         // Use the seed potato's non-edible parent. Only the kitchen creates the
@@ -188,8 +206,28 @@ public sealed partial class ProduceRegistration(
         ExaminedByDefault = true, ExamineExperience = 0, LootExperience = 0
     };
 
-    private static TemplateItemProperties Fruit(string color, Crop crop, int energy, int hydration) =>
-        Edible(color, crop.Weight, crop.Width, crop.Height, energy, hydration);
+    // Keep the original clone source and all gameplay properties. This selects
+    // only the local EFT eating rig, including its synchronized sound events.
+    internal static string? MealAnimation(int crop) => crop switch
+    {
+        4 or 8 => "635a758bfefc88a93f021b8a", // whole carrot or cucumber
+        0 or 1 or 2 or 5 or 6 or 7 or 9 or 10 or 11 or 12 => Iskra,
+        _ => null // baked potatoes already use the ration rig
+    };
+
+    private void SetMealAnimation(TemplateItemProperties properties, string? donor)
+    {
+        if (donor != null && templates.Items.TryGetValue(donor, out var tpl)
+            && tpl.Properties?.UsePrefab is { } use)
+            properties.UsePrefab = use with { };
+    }
+
+    private TemplateItemProperties Fruit(string color, int species, Crop crop, int energy, int hydration)
+    {
+        var properties = Edible(color, crop.Weight, crop.Width, crop.Height, energy, hydration);
+        SetMealAnimation(properties, MealAnimation(species));
+        return properties;
+    }
 
     private static TemplateItemProperties Edible(string color, double weight, int width, int height, int energy, int hydration) => new()
     {

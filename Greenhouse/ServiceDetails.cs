@@ -12,13 +12,13 @@ internal sealed partial class Room {
         }
         foreach(int s in new[]{-1,1}){
             float jamb=7.30f+.617f*s;
-            foreach(float y in new[]{.225f,.48f,1.37f,1.93f,2.19f}){
+            if(!Layout.Annex)foreach(float y in new[]{.225f,.48f,1.37f,1.93f,2.19f}){
                 Bolt(jamb,y,12.7225f,y<.5f?rust:pipe);
                 Fix(new(jamb,y,13.2375f),Vector3.forward,.0105f,2);
             }
             foreach(float y in new[]{1.052f,1.658f})Bolt(4.592f+.252f*s,y,16.027f,s<0?rust:pipe);
             foreach(float y in new[]{1.711f,2.31f})Bolt(2.84f+.49f*s,y,16.171f,pipe);
-            foreach(float y in new[]{.08f,2.035f}){
+            if(!Layout.Annex)foreach(float y in new[]{.08f,2.035f}){
                 Box("weld plate",new(jamb,y,12.716f),new(.114f,.12f,.014f),y<1?rust:trim);
                 Bolt(jamb,y,12.709f,pipe,.015f);
             }

@@ -5,10 +5,10 @@ namespace GreenhouseLab;
 
 // Build the two door openings in memory using the local installation.
 internal static class LocalGeometry {
-    internal static Mesh Load(Mesh original){
+    internal static Mesh Load(Mesh original,bool openWetBay=false){
         string id=original.name;
         if(id!=Path.GetFileName(id)) throw new InvalidDataException("Unknown mesh");
-        using var r=new BinaryReader(WallOpenings.Build(Application.dataPath,id));
+        using var r=new BinaryReader(WallOpenings.Build(Application.dataPath,id,openWetBay));
         int format=id is "Basement_Room_LOD0" or "Basement_Room_SHADOW_LOD0"
             or "Basement_Room_BALLISTIC_concrete" or "Basement_Room_COLLIDER" ? 0x324d4847 : 0x314d4847;
         if(r.ReadInt32()!=format || r.ReadInt32()!=original.vertexCount)

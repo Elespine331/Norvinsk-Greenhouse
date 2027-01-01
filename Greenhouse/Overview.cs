@@ -1,7 +1,6 @@
 using EFT.Hideout;
 using EFT.InputSystem;
 using HarmonyLib;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.UI;
 using Obj=UnityEngine.Object;
@@ -23,40 +22,44 @@ internal sealed partial class Room {
     private int focused, uiFailures;
     private bool boardUp,screenVisible;
     private bool BoardOpen=>boardUp && screenVisible && uiRoot!=null;
+    // Stock is one entry per crop followed by the three shared inputs.
+    // The optional G-02 supply travels separately as Snapshot.goldStock.
+    private const int SoilStock=FarmSpecies.Count,NutrientStock=SoilStock+1,WaterStock=NutrientStock+1;
     private int[] supplies;
     private string notice;
-    private readonly Dictionary<int,Texture2D> deskTextures=new();
     private static Room activeRoom;
     private static Harmony escPatch;
     private void BoardNotice(string msg){
         notice=msg;tipUntil=Time.unscaledTime+6f;nextUiUpdate=0;
     }
     private void BoardSnapshot(Snapshot snap){
-        if(snap.stock?.Length==12)supplies=snap.stock;
+        if(snap.stock!=null)supplies=snap.stock;
         else if(BoardOpen)supplies=null;
-        bool ready=Array.Exists(snap.beds,b=>b.ready)||snap.bench?.Any(x=>x.ready)==true;
-        if(ready!=hasRipe){hasRipe=ready;railCheckAt=refreshPinAt=0;}
+        var next=ProductionBadge.Read(snap);
+        if(next!=plantBadge){
+            plantBadge=next;
+            railCheckAt=refreshPinAt=checkGymAt=0;
+        }
         nextUiUpdate=0;
     }
     private void ToggleBoard(bool open){
         if(open==boardUp || selecting)return;
+        railCheckAt=0;
         boardUp=open;buildPage=false;goldPreview=null;revealRecipe=null;
         benchPage=false;benchOrder=null;
         confirm=null;askSeed=null;panelOrder=null;tipUntil=0;nextUiUpdate=0;
         if(open){
             activeRoom=this;
-            focused=Array.FindIndex(state?.beds??Array.Empty<View>(),v=>v.slot<4&&Unlocked(v.slot)&&v.batch==0&&v.next==1);
-            if(focused<0)focused=0;
-            highlighted=requestedBed>=0?requestedBed:focused;
-            if(requestedBed is >=0 and <4)focused=requestedBed;
-            if(requestedBed>=0)Info("Overview focused "+BedNames[highlighted]);
+            var beds=state?.beds??Array.Empty<View>();
+            int empty=Array.FindIndex(beds,b=>Unlocked(b.slot)&&b.batch==0&&b.next==1);
+            focused=Unlocked(requestedBed)?requestedBed:Math.Max(0,empty);
             ShowBedView();
-            if(nativeRail!=null && nativeRail.isActiveAndEnabled && screen._areasPanel!=null){
-                try{screen._areasPanel.JumpToAreaPanel(nativeRail);}
+            var shortcut=nativeRail;
+            if(shortcut!=null && shortcut.isActiveAndEnabled && screen._areasPanel!=null){
+                try{screen._areasPanel.JumpToAreaPanel(shortcut);}
                 catch(Exception e){Info("Overview rail scroll: "+e.GetBaseException().Message);}
             }
-            nextBedUpdate=0;
-            if(request!=null && pending=="info" && queuedCheck==null && waiting==null)queuedCheck=(target,"info");
+            RequestBoardStock();
             RefreshNative();
         }else{
             CloseNative();
@@ -72,7 +75,7 @@ internal sealed partial class Room {
     private static bool EscapeBoard(HideoutScreenOverlay __instance,ECommand __0,ref InputNode.ETranslateResult __result){
         var r=activeRoom;
         if(r==null||!r.BoardOpen||r.selecting||__0!=ECommand.Escape||__instance!=r.screen)return true;
-        if(!r.DismissPlots())r.CloseGreenhouse();
+        r.CloseGreenhouse();
         __result=InputNode.ETranslateResult.BlockAll;
         return false;
     }
@@ -99,10 +102,9 @@ internal sealed partial class Room {
     private bool BoardBusy=>benchOrder!=null || native!=null || panelOrder!=null || selecting || waiting!=null || (queuedCheck.HasValue&&queuedCheck.Value.command!="info") || (request!=null&&pending!="info");
     private void BoardAction(int i,bool seeds,bool gold=false){
         if(!BoardOpen||state==null||BoardBusy)return;
-        if(!Unlocked(i))return;
+        if(benchPage||buildPage||i!=focused||!Unlocked(i))return;
         var seen=state.beds[i];int c=selection[i];
-        highlighted=i;nextUiUpdate=0;
-        if(!seeds && seen.batch==0 && i<4 && seen.next==1)focused=i;
+        nextUiUpdate=0;
         if(seeds && !seen.ready)return;
         var order=new BoardOrder(seen,c,tier,seeds,gold);
         if(seeds && (order!=askSeed || Time.unscaledTime>seedUntil)){
@@ -112,7 +114,7 @@ internal sealed partial class Room {
         }
         askSeed=null;confirm=null;
         if(seen.batch==0 && !state.power){BoardNotice(Ui.TurnOn);return;}
-        if(seen.batch==0&&i>=4&&!state.hydro){BoardNotice(Ui.HydroNeeded);return;}
+        if(seen.batch==0&&FarmSpecies.Hydro(i)&&!state.hydro){BoardNotice(Ui.HydroNeeded);return;}
         panelOrder=order;
         UseBed(i,"board");
     }
@@ -120,7 +122,7 @@ internal sealed partial class Room {
     // into a harvest, or an old harvest click into a new planting.
     private void ApplyBoardOrder(){
         var job=panelOrder;panelOrder=null;
-        if(!BoardOpen||job==null||job.Level!=tier||target!=job.Seen.slot||!Unlocked(target))return;
+        if(!BoardOpen||benchPage||buildPage||target!=focused||job==null||job.Level!=tier||target!=job.Seen.slot||!Unlocked(target))return;
         var a=job.Seen;var b=bed;
         if(state.result!="ok"||a.started!=b.started||a.recipe!=b.recipe||a.batch!=b.batch||
            a.crop!=b.crop||a.next!=b.next||a.ready!=b.ready||a.tended!=b.tended||selection[target]!=job.Crop){
@@ -167,8 +169,7 @@ internal sealed partial class Room {
         if(uiRoot!=null){uiRoot.gameObject.SetActive(false);Obj.Destroy(uiRoot.gameObject);}
         uiRoot=null;screen=null;
         screenVisible=false;boardUp=false;panelOrder=null;askSeed=null;
-        foreach(var t in deskTextures.Values)if(t!=null)Obj.Destroy(t);
-        deskTextures.Clear();
+        if(plantTexture!=null){Obj.Destroy(plantTexture);plantTexture=null;}
     }
     private void UiFailure(Exception e){
         ++uiFailures;
@@ -207,6 +208,7 @@ internal sealed partial class Room {
             // The gym filters its own recipe view, even if this overlay is gone.
             bool available=ActiveScreen();
             TrimGymNotifications();
+            if(boardUp&&menu?.Visit!=null&&HoldForMarket(menu,available))return;
             if(!available && boardUp&&!selecting)ToggleBoard(false);
             bool changed=screenVisible!=available;
             screenVisible=available;

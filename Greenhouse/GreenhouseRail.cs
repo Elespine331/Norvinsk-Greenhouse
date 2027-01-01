@@ -10,8 +10,9 @@ internal sealed partial class Room {
     private AreaPanel nativeRail,gymRail;
     private Il2CppSystem.Action<AreaPanel> railSelected;
     private Sprite plantSprite;
+    private Texture2D plantTexture;
     private float railCheckAt,railInitUntil;
-    private bool railActive,hasRipe;
+    private bool railActive;
     private int railTier;
     // The original producer also lights the gym's title and map icon. Only
     // suppress its production decoration while this is an exclusively farm
@@ -20,26 +21,20 @@ internal sealed partial class Room {
     private AreaWorldPanel gymWorld;
     private void TrimGymNotifications(){
         if(Time.unscaledTime<checkGymAt||!screen.isActiveAndEnabled)return;
-        checkGymAt=Time.unscaledTime+.25f;
-        if(garden==null||state==null||garden.Schemes.Count!=RecipeCount||
-           !state.beds.Any(b=>b.batch>0)&&state.bench?.Any(b=>b.started>0)!=true)return;
+        checkGymAt=Time.unscaledTime+(plantBadge.HasOrder ? .25f : 1f);
+        // An idle farm can still have a completing native animation. Keep
+        // its progress layer covered until the view or producer changes.
+        if(garden==null||state==null||!soleGymProducer||!ownProducer||garden.Schemes?.Count!=checkedSchemes){
+            ReleaseGymMasks();return;
+        }
         var sub=screen._areaSubstrate;
         if(gymWorld==null&&screen._hideoutRear?._areaWorldPanels is {} panels)
             foreach(var item in panels)if(item?.Data?.Template?.Type==EFT.EAreaType.Gym){gymWorld=item;break;}
-        void Fix(AreaPanel panel){
-            if(panel==null||panel.Data?.Template?.Type!=EFT.EAreaType.Gym||panel.AreaIconCreated==null)return;
-            var icon=panel.AreaIconCreated;
-            if(icon._producingIcon!=null&&icon._producingIcon.activeSelf)icon._producingIcon.SetActive(false);
-            if(icon._producingReadyState!=null&&icon._producingReadyState.activeSelf)icon._producingReadyState.SetActive(false);
-            if(icon._producingImage!=null&&icon._producingImage!=icon.BackgroundImage&&icon._producingImage.fillAmount>0)
-                icon._producingImage.fillAmount=0;
-            if(icon.BackgroundImage!=null&&icon.BackgroundImage.sprite==icon._readyToPerformSprite&&icon._defaultSprite!=null)
-                icon.BackgroundImage.sprite=icon._defaultSprite;
-            if(panel._statusObject!=null&&panel._statusObject.activeSelf)panel._statusObject.SetActive(false);
-        }
-        Fix(gymRail);Fix(gymWorld);
-        if(sub!=null&&sub.isActiveAndEnabled&&sub._dataToShow?.Template?.Type==EFT.EAreaType.Gym){
-            Fix(sub._areaPanel);
+        ApplyGymMask(gymRail,ref gymBarMask);
+        ApplyGymMask(gymWorld,ref gymMapMask);
+        bool showingGym=sub!=null&&sub.isActiveAndEnabled&&sub._dataToShow?.Template?.Type==EFT.EAreaType.Gym;
+        ApplyGymMask(showingGym?sub._areaPanel:null,ref gymDetailsMask);
+        if(showingGym&&plantBadge.HasOrder){
             var details=sub._areaDetailsPanel;
             if(details==null||details._data?.Template?.Type!=EFT.EAreaType.Gym)return;
             // "Items ready" can be a separate AreaDetails chip, even if all
@@ -55,13 +50,16 @@ internal sealed partial class Room {
     }
     private Sprite PlantSprite(){
         if(plantSprite==null){
-            var tex=Art(-3);
-            int n=tex.width;
-            plantSprite=Sprite.Create(tex,new Rect(.16f*n,.16f*n,.68f*n,.68f*n),new Vector2(.5f,.5f),100f);
+            // Share one mipmapped glyph. Preserve the physical size of the previous
+            // 68% crop while using every texel and avoiding fractional sprite edges.
+            if(plantTexture==null)plantTexture=PackArt.LoadPlantBadge();
+            var rect=new Rect(0,0,plantTexture.width,plantTexture.height);
+            plantSprite=Sprite.Create(plantTexture,rect,new Vector2(.5f,.5f),100f/.68f,0,SpriteMeshType.FullRect);
         }
         return plantSprite;
     }
     private void DropRail(){
+        ReleaseGymMasks();checkGymAt=0;
         var old=nativeRail;
         nativeRail=null;gymRail=null;gymWorld=null;railSelected=null;railCheckAt=0;railActive=false;
         if(old==null)return;
@@ -93,12 +91,13 @@ internal sealed partial class Room {
                 nativeRail.name="Greenhouse area shortcut";
                 railSelected=(System.Action<AreaPanel>)SelectPlantRail;
                 nativeRail.Show(data,railSelected);
+                Layout.LockIcon?.Invoke(nativeRail.gameObject,Ui.FixedLocation);
                 railInitUntil=now+.7f;gymRail=null;
             }
             if(!nativeRail.gameObject.activeSelf)nativeRail.gameObject.SetActive(true);
             if(gymRail==null || gymRail.transform.parent!=c){
                 foreach(var entry in c.GetComponentsInChildren<AreaPanel>(true))
-                    if(entry!=null && (int?)entry.Data?.Template?.Type==23){gymRail=entry;break;}
+                    if(entry!=null && entry.Data?.Template?.Type==EFT.EAreaType.Gym){gymRail=entry;checkGymAt=0;break;}
             }
             if(gymRail!=null){
                 int a=gymRail.transform.GetSiblingIndex(),b=nativeRail.transform.GetSiblingIndex();
@@ -118,7 +117,7 @@ internal sealed partial class Room {
         }
     }
 
-    private int requestedBed=-1,highlighted=-1;
+    private int requestedBed=-1;
     private float switchUntil;
     private HideoutScreenRear bedside;
     private bool backToBed;

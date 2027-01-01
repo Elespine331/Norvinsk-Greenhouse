@@ -55,7 +55,11 @@ internal sealed partial class Room {
             float dv=.21f*center.X+.53f*center.Z+.69f*center.Y;
             du-=MathF.Floor(du);dv-=MathF.Floor(dv);
             if(part.Name=="drain mat"){du=.5f;dv=.5f;}
+            // A ceiling seen from the room, open to the overhead camera.
+            // The independent box collider and all downward faces stay intact.
+            bool ceiling=part.Name=="hydro cap";
             void Face(V norm,V a,V b,V c,V? d=null){
+                if(ceiling && norm.Y>0)return;
                 var n=V.Normalize(norm);
                 var chart=d.HasValue && norm.LengthSquared()<1.01f ? room.CaseFace(part,n) : default;
                 var output=chart.Valid?room.Batch(chart.Mat,part.Moving):this;

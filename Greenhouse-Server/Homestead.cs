@@ -97,7 +97,7 @@ internal static class Homestead
         if(!area.ExtensionData.ContainsKey(Tier))
         {
             int keep=Propagation.Occupied(p)?3:0;
-            for(int slot=5;slot>=0 && keep<Minimum(slot);slot--)
+            for(int slot=TomatoBed.Slots-1;slot>=0 && keep<Minimum(slot);slot--)
                 if(TomatoBed.Lot(p,slot)!=null || TomatoBed.Continuation(p,slot)!=null)
                     keep=Minimum(slot);
             area.ExtensionData[Tier]=keep;

@@ -5,7 +5,37 @@ using Obj=UnityEngine.Object;
 
 namespace GreenhouseLab;
 
-internal sealed partial class Room(Transform shell) : IDisposable {
+internal sealed partial class Room(Transform shell,FarmLayout layout) : IDisposable {
+    internal bool BusyForLayout=>selecting || BoardBusy || request!=null || waiting!=null ||
+        switchUntil>0 || backToBed || retired.Count!=0 || menu?.Opening is { IsCompleted:false };
+    internal FarmLayout Layout {get;}=layout;
+    internal void OpenBoardOnly(){
+        root=new GameObject("Norvinsk Greenhouse - management");
+        SceneManager.MoveGameObjectToScene(root,scene);
+        Plugin.Journal.LogInfo("[Farm layout] management only: "+Layout.Place);
+    }
+    internal static bool AnnexVacant(){
+        // Run once before requesting the shell. Leave a small margin at the
+        // shared wall and floor to avoid picking up HE's adjacent trim.
+        return Physics.OverlapBox(new Vector3(8,1.6f,41.6f),new Vector3(6.38f,1.55f,4.38f),
+            Quaternion.identity,-1,QueryTriggerInteraction.Ignore).Length==0;
+    }
+    internal void OpenAnnex(){
+        // Only furnish the HE room. No cuts, mesh swaps, second door or
+        // structural floor. Build in the same coordinate system as the
+        // corridor while batching, then move the whole equipment tree.
+        var floor=Find(shell,"Shell/Extension Floor collider").GetComponent<BoxCollider>();
+        if(floor==null || !floor.enabled)throw new InvalidDataException("Missing HE floor");
+        layer=floor.gameObject.layer;
+        root=new GameObject("Norvinsk Greenhouse - Far Room");
+        SceneManager.MoveGameObjectToScene(root,scene);
+        Build();
+        InitializeSite();
+        BindBedActions();
+        root.transform.SetParent(shell,false);
+        root.transform.localPosition=Layout.Origin-shell.position;
+        Physics.SyncTransforms();
+    }
     private static readonly Vector3 DoorLo=new(6.68f,.009f,12.635f), DoorHi=new(7.92f,2.29f,13.32f);
     private readonly List<Action> undo=new();
     private readonly List<Obj> owned=new();
@@ -31,6 +61,24 @@ internal sealed partial class Room(Transform shell) : IDisposable {
     [System.Diagnostics.Conditional("DEBUG")]
     private static void Info(string text)=>Plugin.Trace(text);
     private T Own<T>(T x) where T:Obj {owned.Add(x);return x;}
+    private Action<bool> setWetCutaway;
+    private void InstallOverviewCap(MeshFilter filter){
+        var original=filter.sharedMesh;
+        Swap(filter);
+        var dry=filter.sharedMesh;
+        try{
+            // Cache both small variants once. Restore the dry one before
+            // Swap's undo runs, and never overwrite another mod's replacement.
+            var wet=Own(LocalGeometry.Load(original,true));
+            void Select(bool open){
+                if(filter!=null && filter.sharedMesh==(open?dry:wet))filter.sharedMesh=open?wet:dry;
+            }
+            setWetCutaway=Select;
+            undo.Add(()=>Select(false));
+        }catch(Exception e){
+            Plugin.Journal.LogWarning("Wet bay overview unavailable: "+e.Message);
+        }
+    }
     private void Swap(Component part) {
         if(part==null)throw new InvalidDataException("Missing hideout mesh component.");
         var filter=part as MeshFilter;var col=part as MeshCollider;
@@ -95,7 +143,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
         undo.Add(()=>{if(pad!=null)pad.rotation=padRotation;});
         Move(pad,new(.794f,0,-.48f));
         pad.rotation=Quaternion.Euler(0,-84.4f,0)*padRotation;
-        Swap(Find(style.transform,"Hideout_Stub/Hideout_Stub_LOD0").GetComponent<MeshFilter>());
+        InstallOverviewCap(Find(style.transform,"Hideout_Stub/Hideout_Stub_LOD0").GetComponent<MeshFilter>());
         styleRoots.Add(style.transform);
         InspectStyle();
         Build();
@@ -138,6 +186,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
         Clean(ReleaseCrops);
         Clean(ReleaseBedActions);
         Clean(DisposeBoard);
+        Clean(()=>RetirePanels(true));
         Clean(ReleasePicker);
         if(root!=null)Clean(()=>{root.SetActive(false);Obj.Destroy(root);});
         for(int i=undo.Count-1;i>=0;--i)Clean(undo[i]);
@@ -145,7 +194,7 @@ internal sealed partial class Room(Transform shell) : IDisposable {
         Info("Retired scene instance and released "+owned.Count+" resources");
     }
     private Vector3? PlayerAt(){
-        if(walker==null)walker=Obj.FindObjectOfType<EFT.HideoutPlayerOwner>();
+        FindWalker();
         if(walker!=null && walker.HideoutPlayer!=null && walker.HideoutPlayer.gameObject.activeInHierarchy)
             return walker.HideoutPlayer.Position;
         var cam=Camera.main;
@@ -153,18 +202,13 @@ internal sealed partial class Room(Transform shell) : IDisposable {
     }
     internal bool OccupiedExtension=>SiteOccupant() is Vector3 p && Math.Abs(p.y)<3.3f &&
         p.x>1.3f && p.x<13.85f && p.z>12.25f;
-    private bool Near(){
-        if(SiteOccupant() is not Vector3 p || !walker.FirstPersonMode || walker.IsGuest)return false;
-        return Math.Abs(p.y)<2.1f && new Vector2(p.x-7.3f,p.z-12.98f).sqrMagnitude<6.25f;
-    }
     private bool DoorOccupied(){
         return SiteOccupant() is Vector3 p && Math.Abs(p.z-TrackZ)<.54f && p.x>6.22f && p.x<9.72f && Math.Abs(p.y)<2.35f;
     }
     internal void Frame(){
-        SiteSafety();
-        PumpCrops();
+        if(Layout.Physical){SiteSafety();PumpCrops();}
         BoardFrame();
-        BedActionFrame();
+        if(Layout.Physical)BedActionFrame();
         if(PickingSupplies())return;
         // Finish input-driven round trips on the next frame. Periodic snapshots
         // still use the production timer in TickBeds.
@@ -172,15 +216,16 @@ internal sealed partial class Room(Transform shell) : IDisposable {
             TickBeds();
             if(selecting)return;
         }
+        if(!Layout.Physical)return;
         UpdateFittings();
-        // Keep produce actions separate from the sliding door, even if a
-        // quick modifier press starts and ends inside one Unity input frame.
+        // HE uses F7 in the overview to edit the floor plan.
+        if(Layout.Annex && (walker==null || !walker.FirstPersonMode))return;
         static bool Held(KeyCode code)=>Input.GetKey(code)||Input.GetKeyDown(code)||Input.GetKeyUp(code);
         static bool Control()=>Held(KeyCode.LeftControl)||Held(KeyCode.RightControl);
         if(Input.GetKeyDown(KeyCode.F6) && TargetCrop()>=0)TrySiteCrop(false,true);
         else if(Input.GetKeyDown(KeyCode.F5) && TargetCrop()>=0)TrySiteCrop(true);
         else if(Input.GetKeyDown(KeyCode.F7))TrySiteCrop(Control(),Held(KeyCode.LeftShift)||Held(KeyCode.RightShift));
-        else if(Input.GetKeyDown(KeyCode.F8) && Near())Toggle();
+        if(Layout.Annex)return;
         var target=opened?1f:0f;
         if(slide!=target){
             if(!opened && DoorOccupied()){opened=true;Info("Service door obstacle, reopening");return;}
@@ -190,17 +235,19 @@ internal sealed partial class Room(Transform shell) : IDisposable {
             door.position=new(7.30f+slide*1.34f,0,TrackZ);
         }
     }
-    private void Toggle(){
+    private void PressDoorSwitch(){
+        if(Layout.Annex || door==null)return;
         if(tier==0){
             SiteNotice(Ui.BuildHere);
             return;
         }
-        if(opened && DoorOccupied()){Info("Service door closing blocked by occupant");return;}
+        if(opened && DoorOccupied()){SiteNotice(Ui.DoorBlocked);return;}
         opened=!opened;
         Info("Service door "+(opened?"opening":"closing"));
     }
     internal void Poll(){
-        if(++polls%10==0)InspectStyle();
+        if(!Layout.Physical){BoardPoll();PollCrops();return;}
+        if(!Layout.Annex && ++polls%10==0)InspectStyle();
         var setting=HideoutLocalData.GlobalLightingLevel;
         if(utility==null)utility=Obj.FindObjectOfType<HideoutController>();
         bool available=utility!=null && utility._energyController!=null && utility._energyController.IsEnergyGenerationOn;

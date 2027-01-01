@@ -4,11 +4,13 @@ using V=System.Numerics.Vector3;
 namespace GreenhouseLab;
 
 internal sealed partial class Room {
-    // Only the press housing and its material belong to the game. Both stations
-    // retain our F8 circuit and its anti-crush and emergency-light behaviour.
+    // Use one mounting point for the visible switch and its interaction zone.
+    private static Vector3 SwitchMount(bool inside)=>inside
+        ?new(6.503f,1.337f,13.247f):new(8.094f,1.337f,12.709f);
     private void ReleaseStation(bool inside,Material amber){
         int side=inside?1:-1;
-        float x=inside?6.503f:8.094f, y=1.337f, z=inside?13.247f:12.709f;
+        var mount=SwitchMount(inside);
+        float x=mount.x,y=mount.y,z=mount.z;
         V axis=side*V.UnitZ,u=side*V.UnitX;
         // Folded back box, compressible gasket and replaceable cover. A local
         // right-handed frame keeps the corner fillets identical on both sides.

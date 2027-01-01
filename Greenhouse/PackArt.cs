@@ -1,3 +1,4 @@
+using System.Buffers;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
@@ -12,26 +13,25 @@ namespace GreenhouseLab;
 // only for one of the exact greenhouse tpl IDs. No vanilla icons are rewritten.
 internal static class PackArt {
     internal const int RawPotato=501, GoldGranules=502;
-    private const string Prefix="676800000000000000000";
-    private const string Seed="676700000000000000000071", Soil="676700000000000000000075";
-    private static int Key(string tpl) {
-        if(tpl==null || tpl.Length!=24)return -1;
-        if(tpl=="676900000000000000000501")return RawPotato;
-        if(tpl=="676900000000000000000502")return GoldGranules;
-        if(tpl==Seed)return 1;
-        if(tpl==Soil)return 75;
-        if(tpl=="676700000000000000000072")return 2;
-        if(tpl=="676700000000000000000073")return 3;
-        if(tpl.StartsWith("67690000000000000000010",StringComparison.Ordinal) && tpl[23]>='1' && tpl[23]<='7')return 100+tpl[23]-'0';
-        if(!tpl.StartsWith(Prefix,StringComparison.Ordinal)||tpl[21]!='0')return -1;
-        if(tpl[22]=='9'&&tpl[23]=='1')return 91;
-        if(tpl[22]<'1'||tpl[22]>'8'||tpl[23]<'1'||tpl[23]>'3')return -1;
-        return 10*(tpl[22]-'0')+tpl[23]-'0';
+    private static readonly Dictionary<string,int> Keys=BuildKeys();
+    private static Dictionary<string,int> BuildKeys(){
+        var ids=new Dictionary<string,int>(StringComparer.Ordinal){
+            ["676700000000000000000075"]=75,["676800000000000000000091"]=91,
+            ["676900000000000000000501"]=RawPotato,["676900000000000000000502"]=GoldGranules
+        };
+        for(int crop=0;crop<FarmSpecies.Count;crop++)
+            for(int grade=1;grade<=3;grade++)
+                ids.Add(FarmSpecies.ItemId(crop,grade),FarmSpecies.ArtKey(crop,grade));
+        for(int dish=101;dish<=111;dish++)
+            ids.Add("676900000000000000000"+dish.ToString(System.Globalization.CultureInfo.InvariantCulture),dish);
+        return ids;
     }
+    private static int Key(string tpl)=>tpl?.Length==24?Keys.GetValueOrDefault(tpl,-1):-1;
+    private static bool CropKey(int key)=>key is >=1 and <=83 or >=201 and <=233;
+    private static bool IsChoice(int key)=>CropKey(key) && key%10==3;
     internal static int EdibleKey(string tpl) {
         int k=Key(tpl);
-        if(k is >=101 and <=107)return k;
-        return k is >=2 and <=83 && k%10 is 2 or 3 ? k : -1;
+        return k is >=101 and <=111 || (CropKey(k) && k%10 is 2 or 3) ? k : -1;
     }
     // Index the embedded archives without duplicating their mesh and image
     // payloads on the managed heap. Only the small inventory icons stay hot.
@@ -83,6 +83,34 @@ internal static class PackArt {
            item.Normal.Length==0 || item.Surface.Length==0)throw new InvalidDataException("Supplement contents");
         return item;
     }
+    // Only read the index and inventory sprites at startup. The new choice
+    // meshes use the same charts as their common grade, with separate geometry.
+    private static void AddHarvest(Dictionary<int,Entry> loaded){
+        const string resource="Greenhouse.Harvest13";
+        using var data=typeof(PackArt).Assembly.GetManifestResourceStream(resource)
+            ??throw new InvalidDataException(resource);
+        using var reader=new BinaryReader(data);
+        if(reader.ReadInt32()!=0x39414847 || reader.ReadInt32()!=16)throw new InvalidDataException(resource);
+        var extra=new Dictionary<int,Entry>();
+        for(int i=0;i<16;i++){
+            int key=reader.ReadInt32();
+            if(!Keys.ContainsValue(key) || loaded.ContainsKey(key) || key is not (>=108 and <=111 or >=201 and <=233))
+                throw new InvalidDataException("Unexpected harvest key");
+            var entry=ReadEntry(reader,true,resource);
+            if(entry.Icon.Length==0 || entry.Mesh.Length==0)throw new InvalidDataException(resource);
+            extra.Add(key,entry);
+        }
+        if(data.Position!=data.Length)throw new InvalidDataException(resource);
+        foreach(var (key,entry) in extra){
+            if(IsChoice(key)){
+                var common=extra[key-1];
+                entry.Atlas=common.Atlas;entry.Normal=common.Normal;entry.Surface=common.Surface;
+            }
+            if(entry.Atlas.Length==0||entry.Normal.Length==0||entry.Surface.Length==0)
+                throw new InvalidDataException(resource);
+        }
+        foreach(var (key,entry) in extra)loaded.Add(key,entry);
+    }
     internal static void Install() {
         if(initialized)return;
         initialized=true;
@@ -111,6 +139,8 @@ internal static class PackArt {
             AddSupplement(RawPotato,"RawPotato");
             AddSupplement(GoldGranules,"GoldGranules");
             AddSupplement(107,"Borscht");
+            try{AddHarvest(loaded);}
+            catch(Exception ex){Plugin.Journal.LogWarning("Harvest art fallback: "+ex.GetBaseException().Message);}
             entries=loaded;
             var target=AccessTools.Method(typeof(ItemViewFactory),nameof(ItemViewFactory.LoadItemIcon),
                 new[]{typeof(Item),typeof(int),typeof(bool)});
@@ -118,25 +148,45 @@ internal static class PackArt {
             plugin=new Harmony(Plugin.Id+".market");
             plugin.Patch(target,prefix:new HarmonyMethod(typeof(PackArt),nameof(Icon)));
             Plugin.Journal.LogInfo($"Greenhouse item icons loaded: {loaded.Count}");
+            MealInHands.CheckBindings();
         }catch(Exception ex){
             Plugin.Journal.LogWarning("Greenhouse icon fallback: "+ex.GetBaseException().Message);
         }
     }
-    private static Texture2D Decode(Il2CppStructArray<byte> data,bool mipmaps,bool linear=false) {
+    private static Texture2D Decode(Il2CppStructArray<byte> data,bool mipmaps,bool linear=false,int interior=0) {
         var texture=new Texture2D(2,2,TextureFormat.RGBA32,mipmaps,linear,false);
         try {
-            if(!ImageConversion.LoadImage(texture,data,true))
+            if(!ImageConversion.LoadImage(texture,data,interior==0))
                 throw new InvalidDataException("Greenhouse texture");
+            if(interior!=0)RootPortion.Interior(texture,interior);
             texture.wrapMode=TextureWrapMode.Clamp;
             texture.filterMode=mipmaps?FilterMode.Trilinear:FilterMode.Bilinear;
             return texture;
         }catch{Obj.Destroy(texture);throw;}
     }
+    internal static Texture2D LoadPlantBadge(){
+        const string name="Greenhouse.PlantBadge";
+        using var input=typeof(PackArt).Assembly.GetManifestResourceStream(name)
+            ??throw new InvalidDataException(name);
+        var png=new Il2CppStructArray<byte>(input.Length);
+        input.ReadExactly(png.AsSpan());
+        return Decode(png,true);
+    }
     private static bool Icon(Item __0,ref ItemIcon __result){
+        if(__0==null||entries==null||Environment.CurrentManagedThreadId!=uiThread)return true;
+        return ResolveIcon(__0,null,ref __result);
+    }
+    // Use the same ItemIcon as the manufacturing row, even when its crop isn't in the open list.
+    internal static bool IconsReady=>entries!=null;
+    internal static Sprite SlotIcon(string template){
+        ItemIcon icon=null;
+        return entries==null||Environment.CurrentManagedThreadId!=uiThread||
+            ResolveIcon(null,template,ref icon)?null:icon.Sprite;
+    }
+    private static bool ResolveIcon(Item source,string template,ref ItemIcon __result){
         Entry e=null;
         try{
-            if(entries==null||__0==null||Environment.CurrentManagedThreadId!=uiThread)return true;
-            int key=Key(__0.StringTemplateId);
+            int key=Key(template??source.StringTemplateId);
             if(key<0||!entries.TryGetValue(key,out e)||e.Failed)return true;
             if(e.Resource==null||e.Resource.Sprite==null){
                 Texture2D tex=Decode((Il2CppStructArray<byte>)e.Icon,true);
@@ -149,7 +199,7 @@ internal static class PackArt {
                     // authored PNG has already been filtered to the full cell footprint.
                     // Inventory rotation happens later, so portrait items stay portrait.
                     const int cell=63;
-                    int w=key is 22 or 23 or 101 or 105 or 106 or 107 ? 2*cell : cell;
+                    int w=key is 22 or 23 or 101 or 105 or 106 or 107 or 108 or 110 ? 2*cell : cell;
                     int h=key is 22 or 23 or 31 or 32 or 33 or 42 or 43 or 82 or 83 or 91 or RawPotato ? 2*cell : cell;
                     if(tex.width!=w||tex.height!=h)
                         throw new InvalidDataException($"{label} expected {w}x{h}, received {tex.width}x{tex.height}");
@@ -186,17 +236,27 @@ internal static class PackArt {
         private GameObject child;
         private ModelAssets assets;
         internal GameObject Root=>child;
+        internal ModelAssets Resources=>assets;
         internal void Release(){
-            if(child!=null){child.SetActive(false);Obj.Destroy(child);}
-            foreach(var r in hidden)if(r!=null)r.forceRenderingOff=false;
-            hidden.Clear();
-            child=null;
-            ModelAssets.Return(ref assets);
+            try{
+                if(child!=null){child.SetActive(false);Obj.Destroy(child);}
+            }finally{
+                child=null;
+                try{
+                    foreach(var r in hidden){
+                        try{if(r!=null)r.forceRenderingOff=false;}
+                        catch(Exception ex){Plugin.Journal.LogWarning("Greenhouse inspection release: "+ex.Message);}
+                    }
+                }finally{
+                    hidden.Clear();
+                    ModelAssets.Return(ref assets);
+                }
+            }
         }
         internal bool Build(GameObject source,Camera cam,string code){
             int key=Key(code);
-            bool choice=key<90 && key%10==3;
-            if(!entries.TryGetValue(choice?key-1:key,out var e)||e.Mesh.Length==0)return false;
+            bool choice=IsChoice(key);
+            if(!entries.TryGetValue(choice && key<90?key-1:key,out var e)||e.Mesh.Length==0)return false;
             var shader=Shader.Find("Standard");
             if(shader==null)return false;
             List<MeshRenderer> visible=new();
@@ -212,8 +272,8 @@ internal static class PackArt {
             float diagonal=bounds.size.magnitude;
             if(visible.Count==0||!float.IsFinite(diagonal)||diagonal<=0)return false;
             var t=source.transform;
-            float span=diagonal*(key is 31 or 91 or 32 or 33 or 42 or 43 or 82 or 83 or 101 or 105 or 106 or 107 or RawPotato?.70f:.565f);
-            var facing=cam.transform.rotation*(key is >=101 and <=107?Quaternion.Euler(23f,-5f,-5f):Quaternion.Euler(-7f,11f,3f));
+            float span=diagonal*(key is 31 or 91 or 32 or 33 or 42 or 43 or 82 or 83 or 101 or 105 or 106 or 107 or 108 or 110 or RawPotato?.70f:.565f);
+            var facing=cam.transform.rotation*(key is >=101 and <=111 or 232 or 233?Quaternion.Euler(23f,-5f,-5f):Quaternion.Euler(-7f,11f,3f));
             var x=t.InverseTransformVector(facing*Vector3.right*span);
             var y=t.InverseTransformVector(facing*Vector3.up*span);
             var z=t.InverseTransformVector(facing*Vector3.back*span);
@@ -230,8 +290,8 @@ internal static class PackArt {
         // food. The animation's own transform supplies the basis and lifetime.
         internal Material InHand(int key,Transform anchor,Vector3 center,int layer,
                                  Vector3 x,Vector3 y,Vector3 z) {
-            bool choice=key<90 && key%10==3;
-            if(entries==null || !entries.TryGetValue(choice?key-1:key,out var e) || e.Mesh.Length==0)return null;
+            bool choice=IsChoice(key);
+            if(entries==null || !entries.TryGetValue(choice && key<90?key-1:key,out var e) || e.Mesh.Length==0)return null;
             var shader=Shader.Find("Standard");
             if(shader==null)return null;
             Create(e,shader,key,choice,anchor,center,layer,x,y,z,true);
@@ -244,7 +304,11 @@ internal static class PackArt {
             string label=(held?"GH meal ":"GH pack ")+key.ToString("D2");
             var fit=new ModelAssets.Fit(key,held,Basis(x),Basis(y),Basis(z));
             assets=ModelAssets.Take(fit);
-            if(assets.Mesh==null)BuildMesh(e,shader,fit,choice,label);
+            if(assets.Mesh==null){
+                if(held && MealSurface.Applies(key))BuildDish(e,shader,fit,choice,label);
+                else BuildMesh(e,shader,fit,choice,label);
+            }
+            if(held)return assets.Mesh.vertexCount;
             child=new GameObject(label);child.SetActive(false);child.layer=layer;
             child.transform.SetParent(t,false);
             child.transform.localPosition=center;
@@ -254,53 +318,92 @@ internal static class PackArt {
             display.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             return assets.Mesh.vertexCount;
         }
-        private void BuildMesh(Entry e,Shader shader,ModelAssets.Fit fit,bool choice,string label){
-            var (key,held,x,y,z)=fit;
-            using var reader=new BinaryReader(e.Mesh.Open());
+        private static (int N,int M,bool Mapped) ReadMeshHeader(Entry e,BinaryReader reader){
             int n=reader.ReadInt32(),m=reader.ReadInt32();
             bool mapped=e.Normal.Length>0 && e.Surface.Length>0;
             if(n<=0||n>65535||m<3||m%3!=0||8L+(mapped?21L:20L)*n+2L*m!=e.Mesh.Length)
                 throw new InvalidDataException("Produce mesh layout");
-            var pos=new Il2CppStructArray<Vector3>(n);
-            var tex=new Il2CppStructArray<Vector2>(n);
-            var vertices=pos.AsSpan();var uv=tex.AsSpan();
-            bool mirror=V.Dot(V.Cross(x,y),z)<0;
-            for(int i=0;i<n;i++){
-                var p=reader.ReadSingle()*x+reader.ReadSingle()*y+reader.ReadSingle()*z;
-                vertices[i]=new(){x=p.X,y=p.Y,z=p.Z};
-                uv[i]=new(){x=reader.ReadSingle(),y=reader.ReadSingle()};
-            }
-            var faces=new Il2CppStructArray<int>(m);
-            var triangles=faces.AsSpan();
-            for(int i=0;i<m;i+=3){
-                triangles[i]=reader.ReadUInt16();
-                triangles[i+(mirror?2:1)]=reader.ReadUInt16();
-                triangles[i+(mirror?1:2)]=reader.ReadUInt16();
-            }
-            var mesh=assets.Mesh=new Mesh{name=label};
-            mesh.vertices=pos;mesh.uv=tex;
-            mesh.SetTriangles(faces,0,true);
-            mesh.RecalculateNormals();
-            bool rampNeeded=mapped && (key>=101 || key is 12 or 13 or 22 or 23 or 32 or 33 or 42 or 43 or 52 or 53 or 62 or 63 or 72 or 73 or 82 or 83);
-            if(mapped)mesh.RecalculateTangents();
-            if(rampNeeded){
-                var second=new Il2CppStructArray<Vector2>(n);
-                var contacts=second.AsSpan();
-                for(int i=0;i<n;i++)contacts[i]=new(){x=reader.ReadByte()/255f,y=.5f};
-                mesh.uv2=second;
-            }
-            if(assets.Skin==null)BuildSurface(e,shader,held,choice,label,mapped,rampNeeded);
+            return (n,m,mapped);
+        }
+        private void BuildDish(Entry e,Shader shader,ModelAssets.Fit fit,bool choice,string label){
+            int key=fit.Key;
+            using var reader=new BinaryReader(e.Mesh.Open());
+            var (n,m,mapped)=ReadMeshHeader(e,reader);
+            bool rampNeeded=mapped && (key is 32 or 33 or 101 or >=103 and <=107);
+            assets.Portions=MealSurface.Read(key,reader.BaseStream,n,m,fit.X,fit.Y,fit.Z,rampNeeded);
+            assets.Mesh=assets.Portions[0];
+            if(assets.Skin==null)BuildSurface(e,shader,true,choice,label,mapped,rampNeeded,key);
             assets.Complete(n,m);
         }
-        private void BuildSurface(Entry e,Shader shader,bool held,bool choice,string label,bool mapped,bool rampNeeded){
-            var texture=assets.Atlas=Decode(e.Atlas.Image(),true);texture.name=label;
+        private void BuildMesh(Entry e,Shader shader,ModelAssets.Fit fit,bool choice,string label){
+            var (key,held,x,y,z)=fit;
+            using var reader=new BinaryReader(e.Mesh.Open());
+            var (n,m,mapped)=ReadMeshHeader(e,reader);
+            // Unity only receives the compact portions. Reuse managed staging
+            // space for the larger source lot, never an IL2CPP array per mesh.
+            Vector3[] xyz=null;
+            Vector2[] st=null;
+            int[] indices=null;
+            try{
+                var pos=held?null:new Il2CppStructArray<Vector3>(n);
+                var tex=held?null:new Il2CppStructArray<Vector2>(n);
+                var vertices=held?(xyz=ArrayPool<Vector3>.Shared.Rent(n)).AsSpan(0,n):pos.AsSpan();
+                var uv=held?(st=ArrayPool<Vector2>.Shared.Rent(n)).AsSpan(0,n):tex.AsSpan();
+                bool mirror=V.Dot(V.Cross(x,y),z)<0;
+                for(int i=0;i<n;i++){
+                    var p=reader.ReadSingle()*x+reader.ReadSingle()*y+reader.ReadSingle()*z;
+                    vertices[i]=new(){x=p.X,y=p.Y,z=p.Z};
+                    uv[i]=new(){x=reader.ReadSingle(),y=reader.ReadSingle()};
+                }
+                var faces=held?null:new Il2CppStructArray<int>(m);
+                var triangles=held?(indices=ArrayPool<int>.Shared.Rent(m)).AsSpan(0,m):faces.AsSpan();
+                for(int i=0;i<m;i+=3){
+                    triangles[i]=reader.ReadUInt16();
+                    triangles[i+(mirror?2:1)]=reader.ReadUInt16();
+                    triangles[i+(mirror?1:2)]=reader.ReadUInt16();
+                }
+                bool rampNeeded=mapped && (key is >=101 and <=107 or RawPotato or GoldGranules || key is 12 or 13 or 22 or 23 or 32 or 33 or 42 or 43 or 52 or 53 or 62 or 63 or 72 or 73 or 82 or 83);
+                Il2CppStructArray<Vector2> second=null;
+                if(rampNeeded && !held){
+                    second=new Il2CppStructArray<Vector2>(n);
+                    var contacts=second.AsSpan();
+                    for(int i=0;i<n;i++)contacts[i]=new(){x=reader.ReadByte()/255f,y=.5f};
+                }
+                if(held){
+                    assets.Portions=key switch {
+                        212 or 213 or 232 or 233=>FreshPortion.Build(key,vertices,uv,triangles),
+                        42 or 43 or 82 or 83=>RootPortion.Build(key,vertices,uv,triangles),
+                        102=>OtherPortion.Build(key,vertices,uv,triangles),
+                        _=>OtherPortion.Build(key,vertices,uv,triangles)
+                    };
+                    assets.Mesh=assets.Portions[0];
+                } else {
+                    var mesh=assets.Mesh=new Mesh{name=label};
+                    mesh.vertices=pos;mesh.uv=tex;
+                    mesh.SetTriangles(faces,0,true);
+                    mesh.RecalculateNormals();
+                    if(mapped)mesh.RecalculateTangents();
+                    if(second!=null)mesh.uv2=second;
+                }
+                if(assets.Skin==null)BuildSurface(e,shader,held,choice,label,mapped,rampNeeded,key);
+                assets.Complete(n,m);
+            }finally{
+                if(xyz!=null)ArrayPool<Vector3>.Shared.Return(xyz);
+                if(st!=null)ArrayPool<Vector2>.Shared.Return(st);
+                if(indices!=null)ArrayPool<int>.Shared.Return(indices);
+            }
+        }
+        private void BuildSurface(Entry e,Shader shader,bool held,bool choice,string label,bool mapped,bool rampNeeded,int key){
+            if(held && mapped)HandSurface.Load(assets,key);
+            var texture=assets.Atlas??=Decode(e.Atlas.Image(),true,false,held&&RootPortion.Applies(key)?key:0);
+            texture.name=label;
             var material=assets.Skin=new Material(shader){mainTexture=texture,name=label};
             material.SetFloat("_Glossiness",.23f);
             material.SetFloat("_GlossyReflections",0);
             material.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             if(mapped){
-                var normal=assets.Normal=Decode(e.Normal.Image(),true,true);normal.name=label+" normal";
-                var surface=assets.Surface=Decode(e.Surface.Image(),true,true);surface.name=label+" occlusion and finish";
+                var normal=assets.Normal??=Decode(e.Normal.Image(),true,true);normal.name=label+" normal";
+                var surface=assets.Surface??=Decode(e.Surface.Image(),true,true);surface.name=label+" occlusion and finish";
                 material.SetTexture("_BumpMap",normal);
                 material.SetFloat("_BumpScale",.93f);
                 material.EnableKeyword("_NORMALMAP");

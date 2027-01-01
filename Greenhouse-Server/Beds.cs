@@ -10,14 +10,10 @@ namespace Norvinsk.Harvest;
 // not even when both are growing the same variety at the same time.
 internal sealed record Planting(int Slot, int Crop, int Batch, int Hours, int Yield, bool Gold = false)
 {
-    internal MongoId Id { get; } = new(Gold
-        ? $"67670000000000000009{Slot}{Crop:D2}{Batch}"
-        : Slot == 0 && Crop == 0
-        ? $"67670000000000000000008{Batch}"
-        : $"67670000000000000008{Slot}{Crop:D2}{Batch}");
+    internal MongoId Id { get; } = new(FarmSpecies.PlantId(Slot, Crop, Batch, Gold));
     internal int Units => Gold ? Yield * 2 : Yield;
     internal int Seconds => Hours * (Gold ? 1800 : 3600);
-    internal bool Hydro => Slot >= 4;
+    internal bool Hydro => FarmSpecies.Hydro(Slot);
 
     internal IEnumerable<string> Inputs()
     {
@@ -62,24 +58,19 @@ internal sealed record Planting(int Slot, int Crop, int Batch, int Hours, int Yi
 
 internal static partial class TomatoBed
 {
-    internal const int Slots = 6;
+    internal const int Slots = FarmSpecies.Slots;
     private static IEnumerable<Planting> Build()
     {
-        for (int slot = 0; slot < 4; slot++)
+        for (int slot = 0; slot < Slots; slot++)
         {
-            yield return new(slot, 0, 1, 6, 2);
-            yield return new(slot, 0, 2, 4, 2);
-            yield return new(slot, 0, 3, 4, 2);
-            yield return new(slot, 1, 1, 5, 2);
-            yield return new(slot, 2, 1, 7, 1);
-            yield return new(slot, 3, 1, 6, 3);
-            yield return new(slot, 4, 1, 4, 2);
-            yield return new(slot, 5, 1, 5, 2);
-            yield return new(slot, 6, 1, 3, 3);
+            for (int crop = 0; crop < Produce.Count; crop++)
+            {
+                if (!FarmSpecies.Supports(crop, slot)) continue;
+                var growth = Produce.Growth(crop);
+                for (int batch = 1; batch <= FarmSpecies.Batches(crop); batch++)
+                    yield return new(slot, crop, batch, batch == 1 ? growth.FirstHours : 4, growth.Yield);
+            }
         }
-        yield return new(4, 7, 1, 4, 3);
-        yield return new(5, 8, 1, 5, 2);
-        yield return new(5, 8, 2, 4, 2);
     }
 
     // Independent recipe IDs let the native handover, timer, saved order and

@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Norvinsk Greenhouse 0.10.7. Offline verification and reversible first install.
+  Norvinsk Greenhouse 1.0.0. Offline verification and reversible first install.
   From an extracted folder use -Action Check or Install -SptRoot 'D:\SPT'.
   From the installed Tools folder use -Action Verify or Uninstall.
 #>
@@ -61,13 +61,13 @@ function Test-Files([string]$Root,[bool]$AllowSettings) {
             } else {Write-Warning "缺少 $relative，将使用内置默认值。"}
         } elseif (!(Test-Path -LiteralPath $f -PathType Leaf) -or (Get-FileHash -LiteralPath $f).Hash -ne $hash) { throw "缺少文件或内容不匹配 $relative" }
     }
-    if ($seen.Count -ne 338 -or !$seen.ContainsKey("$client\NorvinskGreenhouse.dll") -or !$seen.ContainsKey("$server\Norvinsk.Harvest.dll")) {throw '清单不完整。'}
+    if ($seen.Count -ne 462 -or !$seen.ContainsKey("$client\NorvinskGreenhouse.dll") -or !$seen.ContainsKey("$server\Norvinsk.Harvest.dll")) {throw '清单不完整。'}
     foreach($part in $parts) {
         foreach($f in Get-PlainFiles "$Root\$part") {
             if(!$seen.ContainsKey($f.FullName.Substring($Root.Length+1))) { throw "模组目录存在清单外文件，请人工确认 $($f.Name)" }
         }
     }
-    Write-Host "0.10.7 客户端、服务端、授权、模型和贴图核对通过。"
+    Write-Host "1.0.0 客户端、服务端、授权、模型和贴图核对通过。"
 }
 function Copy-ExactTree([string]$From,[string]$To) {
     if(Test-Path -LiteralPath $To) {throw "目标已存在 $To"}
@@ -113,7 +113,7 @@ try {
     $eft=(Get-Item -LiteralPath "$game\EscapeFromTarkov.exe").VersionInfo.ProductVersion
     $spt=(Get-Item -LiteralPath "$game\SPT_Runtime\SPT.Server.exe").VersionInfo.ProductVersion
     Write-Host "EFT $eft | SPT $spt"
-    if($Action -ne 'Uninstall' -and ($eft -notmatch '^1\.3\.5\.1-48982(?:-|$)' -or $spt -notmatch '^5\.0\.0(?:[-+.]|$)')){throw '此包仅核验 EFT 48982 + SPT 5.0.0。'}
+    if($Action -ne 'Uninstall' -and ($eft -notmatch '^1\.3\.5\.1-48982(?:-|$)' -or $spt -notmatch '^5\.0\.[01](?:[-+.]|$)')){throw '请检查安装目录。本工具只接受 EFT 48982 搭配 SPT 5.0.0 或 5.0.1。'}
     if($Action -in 'Install','Uninstall') { Confirm-Idle }
     $present=@($parts | Where-Object {Test-Path -LiteralPath "$game\$_"})
     if($Action -ne 'Uninstall') {
@@ -125,8 +125,11 @@ try {
                 $name=$dll.BaseName
                 try { $name=[Reflection.AssemblyName]::GetAssemblyName($dll.FullName).Name }
                 catch [BadImageFormatException] { }
-                if($name -in 'HideoutExtensions','HideoutExtensions.Server','NorvinskGreenhouse','Greenhouse.Lab','Norvinsk.Harvest'){
-                    throw "检测到扩建冲突或重复安装，请先核对 $rel"
+                if($name -in 'HideoutExtensions','HideoutExtensions.Server'){
+                    Write-Warning "检测到 $name。请核对 SPT 5.0 移植版 79ac54e。建成 Far Room 后可使用扩建入口。"
+                }
+                if($name -in 'NorvinskGreenhouse','Greenhouse.Lab','Norvinsk.Harvest'){
+                    throw "检测到温室重复安装，请先核对 $rel"
                 }
                 if($name -in 'HideoutInteriors','K9Companion','K9Companion.Server'){ Write-Warning "检查 $name 的 SPT 版本、扩建依赖和健身区布置。" }
             }

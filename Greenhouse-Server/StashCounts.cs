@@ -3,7 +3,8 @@ using SPTarkov.Server.Core.Models.Eft.Common;
 namespace Norvinsk.Harvest;
 
 // Panel-only counters. The native picker and the server still recheck every selected item.
-// 0..8 seed packets or propagules, 9 soil, 10 nutrient, 11 unopened water, 12 optional G-02 (separate in the wire snapshot).
+// Crop numbers index the planting stock. Soil, nutrient and full water follow.
+// Keep G-02 last so the snapshot can send it separately from the stock array.
 internal static class StashCounts
 {
     private static readonly Dictionary<MongoId,int> Index = Enumerable.Range(0,Produce.Count)
@@ -25,7 +26,7 @@ internal static class StashCounts
         foreach(var it in items)
         {
             if(it==null || !index.TryGetValue(it.Template,out var n) || it.Upd?.StackObjectsCount is <=0)continue;
-            if(n==11 && it.Upd?.FoodDrink!=null && it.Upd.FoodDrink.HpPercent!=60)continue;
+            if(it.Template==TomatoBed.Water && it.Upd?.FoodDrink!=null && it.Upd.FoodDrink.HpPercent!=60)continue;
             if(index==ProduceIndex && (it.Upd?.FoodDrink?.HpPercent is <=0 || it.Upd?.StackObjectsCount is not (null or 1)))continue;
             var path=it.ParentId;
             for(int i=0;i<32 && !string.IsNullOrEmpty(path);++i)

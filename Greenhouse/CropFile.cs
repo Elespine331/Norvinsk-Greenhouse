@@ -7,11 +7,10 @@ namespace GreenhouseLab;
 // Shared by the offline baker and the client. Only immutable geometry data and
 // file IO are used here. The worker has no Unity, IL2CPP or player references.
 internal readonly record struct CropFile(int Crop,int Layout,int Phase,bool Low){
-    private static readonly string[] Species=["tomato","beet","cabbage","potato","carrot","onion","dill","lettuce","cucumber"];
     private static readonly string[] Plots=["01A","01B","02A","02B","H1","H2"];
     private static readonly string[] Phases=["","sprout","leaves","flower","green","ready","rest","repeat-flower","repeat-green"];
     internal const int Leaves=0,Cherry=9;
-    internal string Name=>$"{Species[Crop]}-{Plots[Layout]}-{Phases[Phase]}";
+    internal string Name=>$"{FarmSpecies.Code(Crop)}-{Plots[Layout]}-{Phases[Phase]}";
     internal string Relative=>Path.Combine(Low?"Low":"Full",Name+".glb");
     internal static Vector3 Origin(int slot)=>slot switch{
         4=>new(5.877f,.866f,18.124f),
@@ -19,10 +18,10 @@ internal readonly record struct CropFile(int Crop,int Layout,int Phase,bool Low)
         _=>new((slot<2?5.82f:8.78f)+(slot%2==0?-.329f:.329f),.964f,15.56f)
     };
     internal static CropFile Select(int crop,int slot,int stage,bool repeat,bool low){
-        if((uint)slot>=6 || (slot<4?(uint)crop>6:crop!=slot+3) || stage is <1 or >6)
+        if(!FarmSpecies.Supports(crop,slot) || stage is <1 or >6)
             throw new InvalidDataException("Crop or stage does not match the plot");
         int phase=repeat && stage is 3 or 4?stage+4:stage;
-        if(phase>=6 && crop is not (0 or 8))throw new InvalidDataException("Unexpected regrowth");
+        if(phase>=6 && !FarmSpecies.Repeats(crop))throw new InvalidDataException("Unexpected regrowth");
         // Alternating the two low-detail layouts puts identical plants on the
         // diagonal. Move the instance, never the vertices of a shared mesh.
         return new(crop,low && slot is 2 or 3?3-slot:slot,phase,low);
@@ -33,6 +32,7 @@ internal readonly record struct CropFile(int Crop,int Layout,int Phase,bool Low)
     internal sealed record Data(byte[] Bytes,Part[] Parts);
     internal static string MaterialName(int id)=>id switch{
         Leaves=>"Foliage",Cherry=>"Tomato",1=>"Beet",4=>"Carrot",5=>"Onion",
+        10=>"Garlic",11=>"Radish",12=>"Pepper",13=>"Strawberry",
         _=>throw new InvalidDataException("Unknown crop material")
     };
 
@@ -80,8 +80,10 @@ internal readonly record struct CropFile(int Crop,int Layout,int Phase,bool Low)
             var p=primitives[i];
             if(Num(p,"mode",4)!=4 || p.TryGetProperty("targets",out _))throw Bad();
             string name=materials[Num(p,"material",-1)].GetProperty("name").GetString();
-            int surface=name=="Foliage"?Leaves:Crop==0?Cherry:Crop;
-            if(surface is not (0 or 1 or 4 or 5 or 9) || name!=MaterialName(surface) ||
+            int surface=name=="Foliage"?Leaves:Crop switch{
+                0=>Cherry,1 or 4 or 5=>Crop,9 or 10 or 11 or 12=>Crop+1,_=>throw Bad()
+            };
+            if(name!=MaterialName(surface) ||
                (i>0 && parts[0].Surface==surface))throw Bad();
             var a=p.GetProperty("attributes");
             int count=Num(access[Num(a,"POSITION",-1)],"count");
