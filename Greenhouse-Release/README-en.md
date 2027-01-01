@@ -82,8 +82,8 @@ Construction continues offline without power. Reopen the Hideout to complete it.
 
 ### Planting and cooking
 
-1. Open the sprout on the Hideout bar. The left column shows all six plots, including locked plots. Select an empty one to see just its recipes. For a first crop, buy garlic cloves and potting mix from Jaeger, add a full 0.6 L water bottle and select garlic in 01A. Click **Start**, review the items and confirm the handover.
-2. Switch plots to see the recipes for each one. If you need supplies, use the shopping cart to visit the flea market. You’ll return to the same plot.
+1. Open the sprout on the Hideout bar and choose an empty plot. Each of the six plots has its own timer.
+2. For garlic in 01A, buy cloves and potting mix from Jaeger and bring a full 0.6 L water bottle. Choose garlic, press **Start** and confirm the handover.
 3. Leave the generator on. Crops keep growing offline while powered, and pause when power runs out. Propagation also needs power. Hydroponics requires a Water Collector or a usable water filter in your stash, plus the water and nutrients for the recipe.
 4. Once a crop reaches halfway, use **Tend** before it ripens for one hand-selected portion. It counts toward the displayed yield.
 5. The active recipe appears first. A red cross under a paid ingredient shows what is missing from your stash now. The growing crop needs no second payment. When ready, click **Get items** to take the full harvest, or choose the planting stock option in the bottom bar and confirm to trade one portion for future planting material. You can leave a ripe crop until you have space.

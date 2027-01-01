@@ -1,139 +1,189 @@
-# Norvinsk Greenhouse 1.0.0 · From Seed to Table
+![Welcome to the Greenhouse, Motherfarmer!](assets/banner.png)
 
-Windows · Single-player SPT 5.0.0 and 5.0.1 · EFT 1.3.5.1-48982 · [Chinese guide](Forge-CN.md)
+**Norvinsk Greenhouse 1.0.0 · From Seed to Table**
 
-My Bitcoin farm runs 24 hours a day. Somehow, dinner is still a tin of beef.
+Windows · Single-player SPT 5.0.0 and 5.0.1 · [Installation guide](../Greenhouse-Release/README-en.md#install) · [Chinese guide](Forge-CN.md)
 
-I found a bag of garlic cloves at Jaeger's and put a few in the ground behind the Gym. Four hours later I was frying potatoes and onions. I made three portions. One for dinner, one for tomorrow's raid and one I ate straight out of the pan.
+## Intro
 
-![A mature greenhouse in the Hideout](assets/100-room.png)
+My Bitcoin farm runs 24 hours a day. Why is dinner still canned beef?
 
-*By the end of the week I was coming home from raids with a backpack full of water bottles.*
+So I cleared out the room behind the Gym, ran some cable, hooked up the water and planted cherry tomatoes.
 
-Build a greenhouse in your Hideout and put six plots to work. Grow **13 crops**, cook **11 dishes** and take your pick of **8 barters**. Version 1.0.0 adds garlic, radishes, sweet peppers and strawberries, a new planting screen and a second entrance for players using a compatible build of Hideout Extensions.
+When the first ones ripened, I stood there for a good five minutes. Save them for seed and I could plant another crop. Put them in the noodles and I could have a decent dinner tonight.
 
-## Six plots, one look
+**I built a second bed.**
 
-Open the sprout on the Hideout bar. On the left you can see which plots are free, growing, ripe or still locked. Pick a plot to see its recipes on the right. The familiar production rows show your supplies, time, yield and the button to start or collect.
+![Looking between the soil beds into the hydroponics room](assets/100-room.png)
 
-Switching plots keeps the camera still. Short on supplies? Use the shopping cart on the recipe row to visit the flea market. When you come back, the same plot stays selected.
+*Two soil beds flank the doorway to the hydroponics room, just off the Gym.*
 
-![The planting screen with all six plots and the selected plot's production rows](assets/100-plots.png)
+In 1.0 you can grow garlic, radishes, sweet peppers and strawberries. That brings us to **13 crops on six plots, 11 dishes and eight barters**. Pack a few strawberries for your next raid. You can eat them straight out of the bag.
 
-*The radishes in 01B still need a few minutes. The peppers in 02A and the strawberries in H1 are ready to pick.*
+## Crops
 
-Your generator keeps crops growing while you're away, even offline. If the fuel runs out, growth pauses. A ripe crop will wait until you have room in your stash.
+### Grow something worth coming home to
 
-## Your first harvest
+Plant before a raid and check on your way back. Crops keep growing offline while the generator has fuel. When the power goes out, growth pauses. Ripe vegetables keep until you pick them. Nobody expects you to get up at three in the morning to water a tomato.
 
-Finish dismantling the **Defective Wall**, including the last step at stage 6. Open the sprout and check the build requirements. The handover consumes tools too. Construction continues offline without power. Revisit the Hideout to finish the job.
+### Soil beds
 
-- **Level 1 · 1 hour.** Gym, Generator and Nutrition Unit at level 1 unlock the first two soil plots.
-- **Level 2 · 4 hours.** Workbench and Water Collector at level 2 unlock two more.
-- **Level 3 · 12 hours.** Generator 2, Illumination 3, Medstation 2 and Nutrition Unit 2 unlock hydroponics and the propagation bench.
+Start with cherry tomatoes and carrots, or try cabbage, beets, potatoes, onions and dill. All four soil plots also take **garlic, radishes and sweet peppers**.
 
-Jaeger sells all four new kinds of planting stock at loyalty level 1. To try the garlic, buy cloves and potting mix, then find a full **0.6 L water bottle**. Select 01A, find garlic, click **Start** and check the handover before you confirm.
+![Garlic on the left and radishes on the right in bed 01](assets/100-soil.png)
 
-![Garlic growing in plot 01A after the handover](assets/100-plant.png)
+*Bed 01. Two hours for the radishes, four for the garlic, before bonuses.*
 
-*That red cross means you just used your last cloves. The garlic in 01A is already growing.*
+![Ripe red and yellow sweet peppers on both sides of bed 02](assets/100-peppers.png)
 
-![Garlic and radishes in the soil beds](assets/100-soil.png)
+*Bed 02. I only meant to plant one side.*
 
-*Radishes take two hours, garlic four, before bonuses. Any soil plot can also grow carrots, cherry tomatoes, cabbage, beets, potatoes, onions, dill or sweet peppers.*
+### Hydroponics
 
-![Sweet peppers growing under the lamps](assets/100-peppers.png)
+At level 3, walk between the beds into the back room. Grow **lettuce or strawberries** on the low rack in H1. The strings in H2 are for **mini cucumbers**.
 
-*One planting of sweet peppers gives you three harvests. For the second and third, bring fresh water and potting mix. Leave the seed packet in your stash.*
+![Strawberries under the grow lights in H1](assets/100-hydro.png)
 
-![Strawberries on the H1 hydroponic rack](assets/100-hydro.png)
+*This strawberry has no wings. It won't fly away. But take one bite here in Norvinsk and you'll understand why someone would climb thousands of metres up a snowy mountain just to pick one.*
 
-*H1 takes lettuce or strawberries. H2 takes mini cucumbers. Use nutrient concentrate in place of potting mix and bring a full bottle for each cycle.*
+### Save some for next time
 
-![Inspecting a strawberry](assets/100-berry.png)
+Cherry tomatoes, sweet peppers and strawberries give you **three harvests** from one planting. Mini cucumbers give you **two**. Between harvests, give the plant a full bottle of water and potting mix or hydroponic nutrients. No more seeds needed.
 
-*No wings on this one. You can put the climbing gear away.*
+Tend a crop once after the halfway mark and before it ripens for one hand-selected portion. It will still grow if you leave it alone.
 
-## Harvest now or save some for next time?
+**All 13 crops** can supply your next planting. Set aside one portion at harvest for planting stock. Picked everything already? The level 3 propagation bench takes ordinary produce. Set the potatoes aside before you bake them.
 
-For one hand-selected portion, click **Tend** after the halfway mark and before the crop ripens. Heading out on a raid? The crop will ripen without you.
+Still working on those upgrades? At Nutrition Unit level 1, a tray of ordinary cherry tomatoes or a portion of ordinary mini cucumbers gives you five packets of seeds for that crop.
 
-![The active recipe at harvest time with Get items and a separate option for planting stock](assets/100-harvest.png)
+## Getting Started
 
-*Choose **Get items** for the whole harvest. To save planting stock instead, give up one portion and confirm your choice in the bottom bar.*
+### Getting your first bed going
 
-Already picked everything? The propagation bench turns ordinary produce from any of the 13 crops into planting stock. For potatoes, save a raw one before you start cooking. You can also extract seeds from ordinary cherry tomatoes or mini cucumbers at Nutrition Unit level 1.
+Finish dismantling the **Defective Wall**, including the final step at stage 6. Check it even if you already have a Gym. Look for the sprout beside the Gym. Your greenhouse starts at level 00.
 
-## What's for dinner?
+- **Level 01 · 1 hour** — Gym, Generator and Nutrition Unit at level 1. Opens two soil plots.
+- **Level 02 · 4 hours** — Upgrade the Workbench and Water Collector to level 2. You now have four plots.
+- **Level 03 · 12 hours** — Generator 2, Illumination 3, Medstation 2 and Nutrition Unit 2. Adds two hydroponic racks and a propagation bench.
 
-![Greenhouse recipes in the Nutrition Unit](assets/100-kitchen.png)
+**The handover consumes tools too.** Construction continues offline without power. Return to the Hideout to finish each stage.
 
-*The kitchen uses ordinary produce first. Hand-selected produce works too, with the same cooking time and yield.*
+Walk in through the door by the Gym or open the sprout on the Hideout bar. You can see all six plots together. Pick one on the left to see what you can plant or harvest there.
 
-- **Nutrition Unit 1.** Fry raw potatoes with garlic and onion for three servings. Or pickle radishes, mini cucumbers and dill to make two portions of **Pickled trio**.
-- **Nutrition Unit 2.** Stew sweet peppers with cherry tomatoes and onions for three servings of **Lecho**.
-- **Nutrition Unit 3.** Stir condensed milk into fresh strawberries for two servings. Try to leave some for the other guy.
+### From a bag of cloves to dinner
 
-The kitchen level unlocks the recipe. Growing your own cucumbers and strawberries takes a level 3 greenhouse.
+**1. Pick an empty plot.** We'll use 01A. Jaeger sells all four new kinds of planting stock at loyalty level 1. Turn on the generator, choose garlic and press **Start**.
 
-![Inspecting strawberries with condensed milk](assets/100-dessert.png)
+![Handing over planting supplies for garlic in 01A](assets/100-cloves.png)
 
-*The last spoonful tastes best. Check the bowl for pink syrup.*
+*One packet of cloves, one full 0.6 L bottle of water and one bag of potting mix. For hydroponics, swap the mix for nutrient concentrate.*
 
-The other seven dishes are garden salad, herring and dill crackers, tomato and jerky noodles, beet and pea salad, skillet cabbage with beef sausage, beef and vegetable stew, and Norvinsk borscht.
+**2. Hand them over.** The garlic can look after itself while you're out. Each plot grows at its own pace.
 
-Pack a few for your next raid. Your PMC bites into carrots and mini cucumbers, takes strawberries one at a time from a paper bag and eats borscht with a spoon. The food disappears a bite at a time. Both grades of produce use the same animations, even on Low.
+![Garlic growing in 01A while five other plots are ready to harvest](assets/100-plant.png)
 
-## Are carrots good for your eyesight?
+*The garlic is in. The radishes next door are ready.*
 
-Therapist seems to think so. At loyalty level 2 she'll trade **two ophthalmoscopes** for a bunch of ordinary carrots and a serving of tomato and jerky noodles.
+**3. Bring it in.** Choose **Get items** for all three portions, or **Save cloves** to put one towards your next crop.
 
-Therapist, Mechanic and Jaeger offer eight barters in all, each available once per restock. Some still require quest completion. You can also sell your surplus or list it on the flea. Players supply the greenhouse produce and meals.
+![Six ripe plots with the garlic harvest selected in 01A](assets/100-garlic-ready.png)
 
-## Where's the door?
+*One portion went straight into the frying pan with a raw potato and an onion. I usually have to call everyone to dinner three times. Tonight we ran out of chairs.*
 
-At level 3 you can see the hydroponic racks from above. Pan away and the sprout shrinks at the edge of the screen. You can still click it there. Look for the striped production indicator on the sprout, even when the Gym is right next door.
+## Cooking
 
-![The level 3 hydroponic room above the soil beds, with the Gym on the right](assets/100-overview.png)
+### What's for dinner?
 
-![The standard entrance beside the Gym](assets/100-standard.png)
+A few sprigs of fresh dill, some herring and a military cracker come surprisingly close to a restaurant starter. Your hands will smell like fish for the rest of the raid.
 
-*Standard Hideout. Aim at the switch beside the door near the Gym and use your interaction key, usually **F**. You can open a plot the same way once inside.*
+The Nutrition Unit has **11 dishes**. The kitchen uses ordinary produce first. Mixing in hand-selected produce keeps the same cooking time and yield.
 
-![The greenhouse entrance beyond Far Room in Hideout Extensions](assets/100-he.png)
+- **Level 1** — Greenhouse garden salad, herring and dill crackers, tomato and jerky noodles, **Russian-style fried potatoes with garlic** and **pickled trio** (radishes, mini cucumbers and dill).
+- **Level 2** — Beet and pea salad, skillet cabbage with beef sausage and **lecho**, a pot of sweet peppers, tomatoes and onions.
+- **Level 3** — Beef and vegetable stew, Norvinsk borscht and **strawberries with condensed milk**.
 
-*Hideout Extensions. Finish Far Room and use its connecting door. While you're building, manage your crops from the sprout.*
+![Cooking with the harvest at the Nutrition Unit](assets/100-kitchen.png)
 
-The standard layout needs no other mod. We tested it on SPT 5.0.0 and 5.0.1. We tested HE on 5.0.0. The optional HE layout targets the [SPT 5.0 port](https://github.com/JRS-Mods/HideoutExtensions/pull/2) at [revision 79ac54e](https://github.com/Hazeofdream/HideoutExtensions/tree/79ac54ecc8fad0b47d8a03086fb6bd9b0ab926ea), plugin version 2.0.0, with its default floor plan. HE is distributed separately. Other revisions, custom layouts and K9 Companion haven't been verified.
+I still bring home the canned beef. It goes in the **borscht** now.
 
-## Install or update from 0.10.7
+One beet, one cabbage, a bunch of dill and a small can of beef stew make three bowls of my favourite soup. It takes 40 minutes before crafting bonuses. As for those mysterious buffs…
 
-1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder and your mod settings outside SPT.
-2. Extract the ZIP into an empty folder. If updating, move the old Greenhouse client, server and guide folders outside SPT first. See the [installation guide](../Greenhouse-Release/README-en.md) for the exact paths.
-3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Install both 1.0.0 plugins together. Stop and check if prompted to overwrite files. If you changed any server settings, transfer your custom values to the two new JSON files before restarting the server.
-4. Look for `[Norvinsk Greenhouse] Server 1.0.0 loaded` on the server. Start the game and check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 54`.
+*“Call me superstitious, but my raids go much luckier when I ate the soup first.”* — Random PMC
 
-The interface and item descriptions follow your game language. English, Russian and Chinese are available. Other languages fall back to English.
+### Lunch on Shoreline
 
-## Questions from the Hideout
+![A PMC bites into a carrot, takes strawberries one at a time from a paper bag and eats borscht with a spoon on Shoreline](assets/100-shoreline.webp)
 
-**Why are there red crosses on a crop that's already growing?** The production row shows your current stash. The materials for this cycle have already been paid for.
+*Carrot straight from the garden, strawberries one at a time, then a spoonful of borscht. Recorded in a Shoreline raid on Low during 1.0 testing.*
 
-**Can I run it on a lower-end PC?** Leave `Graphics` on `Auto` or choose `Low` for simpler plant models and smaller textures. Keep both preset folders installed. See [graphics and server settings](../Greenhouse-Release/README-en.md#client-graphics).
+### Save a few for dessert
 
-**Does it work with Fika?** We tested the local Hideout with Fika 3.0.0 on SPT 5.0.0. Co-op raids and remote servers remain unverified.
+![Strawberries with condensed milk in the Nutrition Unit](assets/100-dessert.png)
 
-**What about stash performance?** The inventory fixes from 0.10.7 r3 are included. In our SPT 5.0.0 tests, dragging items between open bags sometimes hitched about every five seconds with the generator running. We also saw this with both Greenhouse and Fika removed. The cause is still open.
+*Fresh strawberries and a tin of condensed milk. Ten minutes, two servings. After chasing that last bit of pink syrup around with a spoon, you end up tipping the bowl to your lips.*
 
-**Can I remove it later?** Greenhouse items and orders are saved in your profile. Back up your current profiles and run the read-only `NorvinskGreenhouse\Tools\Check-Saves.ps1` before removal. If references remain, keep the mod installed or restore the entire pre-install backup with its matching mods. Use the **1.0.0** checker before you roll back. Older versions cannot identify the new crops and recipes. Restoring a backup rolls back all later progress.
+## Barter
 
-**What should I include in a bug report?** Give the SPT and Greenhouse versions, layout, graphics preset, plot number and steps to reproduce the problem. Add a short log excerpt with personal details removed. Keep your saves and login details private.
+### Are carrots actually good for your eyesight?
 
-The mod uses your existing SPT session. It sends the action, plot, panel state, recipe ID and start time to `/norvinsk/bed01` on your selected server to synchronize progress, power, water, yield and stock. It has no external telemetry or automatic downloads.
+**At loyalty level 2, Therapist will give you two ophthalmoscopes for one bunch of fresh carrots and one serving of tomato and jerky noodles.**
 
-**Norvinsk Greenhouse** · [Elespine233](https://sp-mod.com/user/121682/elespine233). The Hideout overview interaction draws on [K9 Companion by JRS](https://sp-mod.com/mod/3256/k9-companion). The JRS MIT notice is included. Original code uses [MITNC-1.0](https://github.com/Elespine331/Norvinsk-Greenhouse/blob/v1.0.0/LICENSE.md). All rights reserved for original art and writing. [Credits](https://github.com/Elespine331/Norvinsk-Greenhouse/blob/v1.0.0/NOTICES.md) · [Source](https://github.com/Elespine331/Norvinsk-Greenhouse/tree/v1.0.0)
+![Therapist's carrot and noodle barter for ophthalmoscopes](assets/06a-therapist.jpg)
 
-*An independent single-player SPT mod, unaffiliated with the creators of Escape from Tarkov.*
+*Therapist LL2. Bring ordinary carrots. The ×1 in the order box counts one barter. You get two ophthalmoscopes. Photo from 0.10.3, same deal in 1.0.*
+
+Mechanic, Therapist and Jaeger have **eight barters** between them. Jaeger has water filters and Therapist has Grizzly medical kits. Mechanic will trade his two advanced textbooks for hand-selected produce and home cooking. Bring him some hardware too and you can trade for a far-forward GPS signal amplifier, an advanced current converter or a microcontroller board.
+
+Each deal is available once per restock. Some still require quest completion. Sell your surplus to a trader or list it on the flea. Players supply the greenhouse produce and meals. Simulated sellers won't flood the market with them.
+
+## Installation
+
+### Installation and saves
+
+**Windows · Single-player SPT 5.0.0 or 5.0.1 · Game build 1.3.5.1-48982.** Both components are included. The standard room needs no other mod. English, Russian and Chinese are supported. Other languages use English.
+
+1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder, your settings and matching mods outside SPT.
+2. Extract the ZIP into an empty folder. Updating, including from 0.10.7 r3? Move the three old Greenhouse folders out of SPT first. See the [installation guide](../Greenhouse-Release/README-en.md#install) for the paths.
+3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Install both 1.0.0 components together. Stop and check if asked to replace files.
+4. Transfer any custom settings to the two new server configuration files before starting the server. Make sure both halves load before playing.
+
+**Before uninstalling or rolling back**, close everything, back up your current profiles and run the read-only `NorvinskGreenhouse\Tools\Check-Saves.ps1` from 1.0.0. Even an empty stash can leave orders or mail behind. If the check finds references or cannot finish, keep the mod installed. To roll back, restore the complete pre-install backup with its matching mods and settings. **Every character loses progress made after that backup.** [Removal and rollback instructions](../Greenhouse-Release/README-en.md#uninstall-or-roll-back)
+
+## Compatibility
+
+### Where's the door?
+
+![The standard greenhouse entrance beside the punching bag](assets/100-standard.png)
+
+*Standard Hideout. Use the wall switch next to the greenhouse door by the Gym. Tested on SPT 5.0.0 and 5.0.1.*
+
+![The connecting doorway beyond Far Room in Hideout Extensions](assets/100-he.png)
+
+*Hideout Extensions. Finish Far Room to open this route. You can use the sprout while construction is underway.*
+
+**Hideout Extensions** is optional and comes separately. On SPT 5.0.0 we tested the default floor plan of the [SPT 5.0 port](https://github.com/JRS-Mods/HideoutExtensions/pull/2) of [HE 2.0.0](https://github.com/Hazeofdream/HideoutExtensions/tree/79ac54ecc8fad0b47d8a03086fb6bd9b0ab926ea). Other HE builds, custom floor plans, the floor plan editor and K9 Companion are unverified.
+
+**Fika 3.0.0** was tested separately in the local Hideout on SPT 5.0.0. Co-op raids, remote servers and running HE and Fika together remain unverified.
+
+### Graphics and saves
+
+Leave Graphics on **Auto** or [choose Low](../Greenhouse-Release/README-en.md#client-graphics) for simpler plants and smaller textures. Full keeps the most detail. Keep both model folders installed. The eating animations work on Low. We haven't tested on a low-end PC.
+
+On SPT 5.0.0 we sometimes saw a hitch when moving items between open bags with the generator running. We also saw it with Greenhouse and Fika removed. The cause is still open.
+
+The greenhouse uses your selected SPT server to save progress. No external telemetry or automatic downloads. [Connection and saves](../Greenhouse-Release/README-en.md#connection-and-saves)
+
+**Norvinsk Greenhouse** · [Elespine233](https://sp-mod.com/user/121682/elespine233). The Hideout overview interaction draws on [K9 Companion by JRS](https://sp-mod.com/mod/3256/k9-companion). The original JRS MIT notice is included. Original code uses [MITNC-1.0](../LICENSE.md). All rights reserved for original art and writing. [Credits](../NOTICES.md) · [Source](https://github.com/Elespine331/Norvinsk-Greenhouse/tree/v1.0.0)
+
+*An independent single-player SPT mod, unaffiliated with the game’s developers.*
+
+## Behind the Wall
+
+*Work in progress · A peek beyond 1.0*
+
+![A batch log on a steel trolley in a room still under construction](assets/behind-the-wall.png)
+
+*If we’ve used every room in the bunker, where the hell is M1?*
 
 ---
 

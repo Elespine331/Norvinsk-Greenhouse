@@ -10,15 +10,13 @@ Download `NorvinskGreenhouse-1.0.0-SPT5.0-EFT48982.zip` from Assets. It contains
 
 - **Four new crops.** Buy garlic cloves, radish seeds, sweet pepper seeds and strawberry seedlings from Jaeger at loyalty level 1. Peppers and strawberries each give three harvests. Choose lettuce or strawberries in H1 and grow mini cucumbers in H2.
 - **Four new dishes.** Make Russian-style fried potatoes with garlic, a pickled trio, lecho or strawberries with condensed milk at the Nutrition Unit.
-- **Six plots in view.** Select a plot on the left to see its recipes, progress and collection controls on the right.
+- **Six plots.** Grow four soil crops and two hydroponic crops at the same time. Each plot has its own harvest.
 - **Two entrances.** The standard room is by the Gym. The optional Hideout Extensions layout connects to Far Room and targets the [SPT 5.0 port at 79ac54e](https://github.com/Hazeofdream/HideoutExtensions/tree/79ac54ecc8fad0b47d8a03086fb6bd9b0ab926ea) with its default floor plan. We tested the standard layout on both SPT versions and HE on 5.0.0.
-- **Harvests in hand.** Bite into a carrot or mini cucumber, pick strawberries from a paper bag and eat borscht with a spoon. Food disappears in stages. Low retains all bite animations with smaller textures.
-- **A steady camera.** Switch plots or use the shopping cart to buy missing supplies on the flea market without losing your place. Plot icons wait for their artwork and item inspections no longer open on the base game's ration model.
-- **A clearer Hideout map.** The sprout has smoother edges and shows its own production status. The Gym keeps its own indicator. The sprout shrinks at the screen edge, stays clickable and grows back as you pan. You can now see the level 3 hydroponic room from above in both layouts.
+- **Harvests in hand.** Bite into a carrot or mini cucumber, pick strawberries from a paper bag and eat borscht with a spoon. Food disappears in stages. You can see all three in the [Shoreline clip](Forge-EN.md#lunch-on-shoreline), recorded on Low.
 
 ### Compatibility
 
-Includes the stash and local Fika Hideout fixes from 0.10.7 r3. We tested the local Hideout with Fika 3.0.0 on SPT 5.0.0. Co-op raids and remote servers remain unverified.
+Includes the stash and local Fika Hideout fixes from 0.10.7 r3. We tested the local Hideout with Fika 3.0.0 on SPT 5.0.0. Co-op raids, remote servers and running Fika and HE together remain unverified.
 
 **Known issue.** In our SPT 5.0.0 tests, dragging items between open bags sometimes hitched about every five seconds with the generator running. We also saw this with both Greenhouse and Fika removed. The cause is still open.
 

@@ -1,6 +1,6 @@
 # Norvinsk Greenhouse 1.0.0
 
-Grow 13 crops on six independent plots, cook 11 dishes at the Nutrition Unit and trade with Jaeger, Mechanic and Therapist. Open the sprout on the Hideout bar to see every plot, then select one to use the game's production controls.
+Grow 13 crops on six independent plots, cook 11 dishes at the Nutrition Unit and trade with Jaeger, Mechanic and Therapist.
 
 [In-game tour](docs/Forge-EN.md) · [中文图文指南](docs/Forge-CN.md)
 
@@ -12,7 +12,7 @@ This version adds garlic, radishes, sweet peppers and strawberries. The first tw
 
 [What's new in 1.0.0](docs/Release-1.0.0.md) · [Level 3 overview](docs/assets/100-overview.png)
 
-Select plots or shop for ingredients without moving the camera. Both the bar and the map show greenhouse activity on the sprout. When the marker slides out of view, the native Hideout panel scales it down and keeps it clickable. In raids, fresh produce and prepared meals now use different hand animations.
+A carrot straight from the garden, strawberries from a paper bag and a spoonful of borscht. [See what your PMC takes to Shoreline](docs/Forge-EN.md#lunch-on-shoreline).
 
 The standard layout was tested on SPT 5.0.0 and 5.0.1. Hideout Extensions testing used SPT 5.0.0 and build 79ac54e.
 
