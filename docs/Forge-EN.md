@@ -1,6 +1,6 @@
 # Norvinsk Greenhouse 1.0.0 · From Seed to Table
 
-Windows · Single-player SPT 5.0.0 and 5.0.1 · EFT 1.3.5.1-48982 · [Chinese guide](https://github.com/Elespine331/Norvinsk-Greenhouse/blob/v1.0.0/docs/Forge-CN.md)
+Windows · Single-player SPT 5.0.0 and 5.0.1 · EFT 1.3.5.1-48982 · [Chinese guide](Forge-CN.md)
 
 My Bitcoin farm runs 24 hours a day. Somehow, dinner is still a tin of beef.
 
@@ -20,7 +20,7 @@ Switching plots keeps the camera still. Short on supplies? Use the shopping cart
 
 ![The planting screen with all six plots and the selected plot's production rows](assets/100-plots.png)
 
-*Plot 02A is on its second crop of sweet peppers. The strawberries in H1 are ready to pick. Each plot has its own clock.*
+*The radishes in 01B still need a few minutes. The peppers in 02A and the strawberries in H1 are ready to pick.*
 
 Your generator keeps crops growing while you're away, even offline. If the fuel runs out, growth pauses. A ripe crop will wait until you have room in your stash.
 
@@ -34,9 +34,9 @@ Finish dismantling the **Defective Wall**, including the last step at stage 6. O
 
 Jaeger sells all four new kinds of planting stock at loyalty level 1. To try the garlic, buy cloves and potting mix, then find a full **0.6 L water bottle**. Select 01A, find garlic, click **Start** and check the handover before you confirm.
 
-![Looking up garlic in the active plot](assets/100-plant.png)
+![Garlic growing in plot 01A after the handover](assets/100-plant.png)
 
-*Search within 01A to find garlic. All five other plots stay in view.*
+*That red cross means you just used your last cloves. The garlic in 01A is already growing.*
 
 ![Garlic and radishes in the soil beds](assets/100-soil.png)
 
@@ -54,15 +54,9 @@ Jaeger sells all four new kinds of planting stock at loyalty level 1. To try the
 
 *No wings on this one. You can put the climbing gear away.*
 
-## What does G-02 do?
+## Harvest now or save some for next time?
 
-If you bring home a packet of **G-02 Golden Granules**, look under the crop name on a soil recipe. Click **G-02** to preview half the growing time and twice the produce for this cycle. Click **Remove** or switch plots to clear the preview. Hydroponic plots never use G-02.
-
-![One G-02 packet added to a soil recipe alongside the regular supplies](assets/100-g02.png)
-
-*The packet is optional. It leaves your stash only when you confirm a handover that includes it.*
-
-Once the crop is halfway along, **Tend** it before it ripens for one hand-selected portion. G-02 adds another. Both count towards your total yield. You can also plant a crop and leave it alone until it's ready.
+For one hand-selected portion, click **Tend** after the halfway mark and before the crop ripens. Heading out on a raid? The crop will ripen without you.
 
 ![The active recipe at harvest time with Get items and a separate option for planting stock](assets/100-harvest.png)
 
@@ -115,8 +109,8 @@ The standard layout needs no other mod. We tested it on SPT 5.0.0 and 5.0.1. We 
 ## Install or update from 0.10.7
 
 1. Close the game, launcher and server. Back up the entire `SPT_Runtime\user\profiles` folder and your mod settings outside SPT.
-2. Extract the ZIP into an empty folder. If updating, move the old Greenhouse client, server and guide folders outside SPT first. See the [installation guide](https://github.com/Elespine331/Norvinsk-Greenhouse/blob/v1.0.0/Greenhouse-Release/README-en.md) for the exact paths.
-3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Install both 1.0.0 plugins together. Stop and check if prompted to overwrite files. If you changed the drop or market settings, copy your values into the new `G02-loot.json` and `Harvest-market.json` before restarting the server.
+2. Extract the ZIP into an empty folder. If updating, move the old Greenhouse client, server and guide folders outside SPT first. See the [installation guide](../Greenhouse-Release/README-en.md) for the exact paths.
+3. Merge `BepInEx`, `SPT_Runtime` and `NorvinskGreenhouse` into the folder containing `EscapeFromTarkov.exe`. Install both 1.0.0 plugins together. Stop and check if prompted to overwrite files. If you changed any server settings, transfer your custom values to the two new JSON files before restarting the server.
 4. Look for `[Norvinsk Greenhouse] Server 1.0.0 loaded` on the server. Start the game and check `BepInEx\LogOutput.log` for `Greenhouse item icons loaded: 54`.
 
 The interface and item descriptions follow your game language. English, Russian and Chinese are available. Other languages fall back to English.
@@ -125,7 +119,7 @@ The interface and item descriptions follow your game language. English, Russian 
 
 **Why are there red crosses on a crop that's already growing?** The production row shows your current stash. The materials for this cycle have already been paid for.
 
-**Can I run it on a lower-end PC?** Leave `Graphics` on `Auto` or choose `Low` for simpler plant models and smaller textures. Keep both preset folders installed. See [graphics and server settings](https://github.com/Elespine331/Norvinsk-Greenhouse/blob/v1.0.0/Greenhouse-Release/README-en.md#client-graphics).
+**Can I run it on a lower-end PC?** Leave `Graphics` on `Auto` or choose `Low` for simpler plant models and smaller textures. Keep both preset folders installed. See [graphics and server settings](../Greenhouse-Release/README-en.md#client-graphics).
 
 **Does it work with Fika?** We tested the local Hideout with Fika 3.0.0 on SPT 5.0.0. Co-op raids and remote servers remain unverified.
 
@@ -141,4 +135,10 @@ The mod uses your existing SPT session. It sends the action, plot, panel state, 
 
 *An independent single-player SPT mod, unaffiliated with the creators of Escape from Tarkov.*
 
-**Eat well out there.**
+---
+
+### **记住，好好吃饭。**
+
+### **Eat well out there.**
+
+---

@@ -19,7 +19,7 @@ Jaeger sells all four at loyalty level 1. Use potting mix on soil plots. At gree
 | Sweet pepper | Soil | 6 h | 2 | 3 | 5 packets |
 | Strawberry | H1 | 7 h | 2 | 3 | 4 seedlings |
 
-These are the base yields before saving seeds. Saving stock costs one portion. The second and third pepper and strawberry cycles take four hours each before bonuses. G-02 applies to one soil cycle.
+These are the base yields before saving seeds. Saving stock costs one portion. The second and third pepper and strawberry cycles take four hours each before bonuses.
 
 ### Four new dishes
 
@@ -83,9 +83,9 @@ Construction continues offline without power. Reopen the Hideout to complete it.
 ### Planting and cooking
 
 1. Open the sprout on the Hideout bar. The left column shows all six plots, including locked plots. Select an empty one to see just its recipes. For a first crop, buy garlic cloves and potting mix from Jaeger, add a full 0.6 L water bottle and select garlic in 01A. Click **Start**, review the items and confirm the handover.
-2. **G-02 is optional.** If you have a packet, select **G-02** under a soil crop's name to preview the extra ingredient, half the growing time and twice the produce. Click **Remove** to return to the standard recipe. Changing plots clears the preview. Only a confirmed boosted handover spends the packet, for that cycle alone. Hydroponics cannot use it.
+2. Switch plots to see the recipes for each one. If you need supplies, use the shopping cart to visit the flea market. You’ll return to the same plot.
 3. Leave the generator on. Crops keep growing offline while powered, and pause when power runs out. Propagation also needs power. Hydroponics requires a Water Collector or a usable water filter in your stash, plus the water and nutrients for the recipe.
-4. Once a crop reaches halfway, use **Tend** before it ripens for one hand-selected portion. G-02 gives one such portion even without tending. These portions count towards the displayed total.
+4. Once a crop reaches halfway, use **Tend** before it ripens for one hand-selected portion. It counts toward the displayed yield.
 5. The active recipe appears first. A red cross under a paid ingredient shows what is missing from your stash now. The growing crop needs no second payment. When ready, click **Get items** to take the full harvest, or choose the planting stock option in the bottom bar and confirm to trade one portion for future planting material. You can leave a ripe crop until you have space.
 6. If the plot says **Next crop**, supply fresh water and mix or nutrients to start another cycle on the same plant. The plot becomes available for a different crop after its final harvest.
 
@@ -128,7 +128,14 @@ The uninstall tool leaves this graphics preference in place. To reset it, close 
 Edit the UTF-8 JSON files beside the server DLL while the server is stopped. Preserve field names and restart to apply changes.
 
 - `Harvest-market.json` defaults to `ProtectVanillaFive=true`. It keeps both advanced textbooks, the GPS signal amplifier, current converter and microcontroller board off the flea while preserving trader barters and quest requirements. With UltimateFlea, look for `Vanilla flea restrictions 5/5 active`. There is no need to edit its pool. Setting this option to false leaves those five items to the effective game and mod settings. Greenhouse food remains player-supplied either way.
-- `G02-loot.json` defaults to `Enabled=true`. Chances per eligible ration crate, technical crate, toolbox and duffle bag are 250, 150, 100 and 25 parts per million respectively. Use integers from 0 to 1000000. One optional G-02 packet supplements the normal soil inputs for one cycle. It halves growing time and doubles produce. Seed yield stays the same.
+
+<details>
+<summary>Server configuration for loot drops</summary>
+
+`G02-loot.json` defaults to `Enabled=true`. Chances per eligible ration crate, technical crate, toolbox and duffle bag are 250, 150, 100 and 25 parts per million respectively. Use integers from 0 to 1000000.
+
+</details>
+
 ### Older characters
 
 The two plugins have shared an identifier since 0.10.3. Existing items, plots and orders keep their IDs. A character with outstanding crops, follow-up cycles or propagation jobs from 0.9 retains the minimum level needed to finish them. Stash items alone do not unlock levels.
