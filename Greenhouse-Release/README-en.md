@@ -1,5 +1,8 @@
 # Norvinsk Greenhouse 1.0.0
 
+> [!IMPORTANT]
+> The Forge closes on January 14, 2027. [GitHub Releases](https://github.com/Elespine331/Norvinsk-Greenhouse/releases) is now the main download page for Norvinsk Greenhouse. Please use [GitHub Issues](https://github.com/Elespine331/Norvinsk-Greenhouse/issues) to report bugs and share feedback.
+
 [中文说明](README.md) · Windows · Single-player SPT 5.0.0 and 5.0.1 · EFT 1.3.5.1-48982
 
 Build a greenhouse in your Hideout, run six plots at once and cook what you grow. Version 1.0.0 adds four crops and four meals, bringing the total to 13 crops, 11 dishes and 8 barters.

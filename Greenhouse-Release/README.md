@@ -1,5 +1,8 @@
 # 诺文斯克温室 · Norvinsk Greenhouse 1.0.0
 
+> [!IMPORTANT]
+> The Forge 将于 2027 年 1 月 14 日关闭。今后，温室的新版本和修复补丁主要在 [GitHub Releases](https://github.com/Elespine331/Norvinsk-Greenhouse/releases) 发布。遇到问题或有建议，欢迎到 [GitHub Issues](https://github.com/Elespine331/Norvinsk-Greenhouse/issues) 留言。
+
 [English](README-en.md) · Windows 单人 SPT 5.0.0 和 5.0.1 · EFT 1.3.5.1-48982
 
 在藏身处建造温室，最多可让六个槽位同时生产。1.0.0 新增四种作物和四道菜，合计 13 种作物、11 道料理、8 条物物交换。

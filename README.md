@@ -1,5 +1,10 @@
 # Norvinsk Greenhouse 1.0.0
 
+> [!IMPORTANT]
+> The Forge closes on January 14, 2027. [GitHub Releases](https://github.com/Elespine331/Norvinsk-Greenhouse/releases) is now the main download page for Norvinsk Greenhouse. Please use [GitHub Issues](https://github.com/Elespine331/Norvinsk-Greenhouse/issues) to report bugs and share feedback.
+>
+> The Forge 将于 2027 年 1 月 14 日关闭。今后，温室的新版本和修复补丁主要在 [GitHub Releases](https://github.com/Elespine331/Norvinsk-Greenhouse/releases) 发布。遇到问题或有建议，欢迎到 [GitHub Issues](https://github.com/Elespine331/Norvinsk-Greenhouse/issues) 留言。
+
 Grow 13 crops on six independent plots, cook 11 dishes at the Nutrition Unit and trade with Jaeger, Mechanic and Therapist.
 
 [In-game tour](docs/Forge-EN.md) · [中文图文指南](docs/Forge-CN.md)
